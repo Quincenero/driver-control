@@ -1,3 +1,5 @@
+process.env.TZ = 'America/Argentina/Buenos_Aires';
+
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
