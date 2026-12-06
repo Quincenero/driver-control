@@ -37,6 +37,22 @@ export const getTrips = async (req, res, next) => {
       });
     }
 
+    const todos = await Trip.find({
+      user: req.user._id,
+    })
+    .sort({ fecha: -1 })
+    .limit(10)
+    .lean();
+
+    console.log(
+      'Últimos viajes:',
+      todos.map(t => ({
+        fecha: t.fecha,
+        monto: t.monto,
+        plataforma: t.plataforma,
+      }))
+    );
+
     const filtro ={
       user: req.user._id,
     };
@@ -58,10 +74,16 @@ export const getTrips = async (req, res, next) => {
       filtro.tipoPago = tipoPago;
     }
 
+    console.log('Periodo recibido:', periodo);
+    console.log('Filtro Mongo:', filtro);
+    console.log('Rango fecha:', filtro.fecha);
+
     const trips = await Trip.find(filtro)
       .sort({ fecha: -1 })
       .limit(200)
       .lean();
+
+      console.log('Cantidad encontrada:', trips.length);
 
     res.json({ success: true, count: trips.length, trips });
   } catch (error) {

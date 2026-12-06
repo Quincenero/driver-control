@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
 import api from '../../api/axiosConfig';
 import { useMaintenances } from '../../hooks/useMaintenances';
+import { messageFor } from '../../hooks/queryHelpers';
 import MaintenanceList from './MaintenanceList';
 import MaintenanceFilters from './MaintenanceFilters';
 import MaintenanceEditModal from './MaintenanceEditModal';
@@ -38,13 +39,15 @@ export default function MaintenanceForm() {
     refetch,
   } = useMaintenances(filtros);
 
+  const safeMaintenances = Array.isArray(maintenances) ? maintenances : [];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
     const costoNum = Number(costo);
     if (!Number.isFinite(costoNum) || costoNum <= 0) {
-      setError('Ingresa un costo válido mayor a 0');
+      setError('Ingresá un costo válido mayor a 0');
       return;
     }
 
@@ -64,18 +67,13 @@ export default function MaintenanceForm() {
         fecha,
       });
 
-      // Reset del form
       setCosto('');
       setDescripcion('');
       setKilometraje('');
 
-      // ✅ Refresca la lista — NO redirige
       refetch();
     } catch (err) {
-      if (err.response?.status === 401) return;
-      setError(
-        err.response?.data?.message || 'Error al registrar mantenimiento'
-      );
+      setError(messageFor(err, 'Error al registrar mantenimiento'));
     } finally {
       setLoading(false);
     }
@@ -94,7 +92,7 @@ export default function MaintenanceForm() {
           className={styles.backBtn}
           onClick={() => navigate('/dashboard')}
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} aria-hidden="true" />
           Volver
         </button>
         <h2 className={styles.formTitle}>
@@ -105,7 +103,9 @@ export default function MaintenanceForm() {
       <form className={styles.formCard} onSubmit={handleSubmit}>
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="fecha">Fecha</label>
+            <label className={styles.formLabel} htmlFor="fecha">
+              Fecha
+            </label>
             <input
               id="fecha"
               type="date"
@@ -113,17 +113,21 @@ export default function MaintenanceForm() {
               value={fecha}
               max={localToday()}
               onChange={(e) => setFecha(e.target.value)}
+              disabled={loading}
               required
             />
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="tipo">Tipo</label>
+            <label className={styles.formLabel} htmlFor="tipo">
+              Tipo
+            </label>
             <select
               id="tipo"
               className={styles.formSelect}
               value={tipo}
               onChange={(e) => setTipo(e.target.value)}
+              disabled={loading}
             >
               <option value="Aceite">Aceite</option>
               <option value="Frenos">Frenos</option>
@@ -138,7 +142,9 @@ export default function MaintenanceForm() {
 
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="costo">Costo</label>
+            <label className={styles.formLabel} htmlFor="costo">
+              Costo
+            </label>
             <input
               id="costo"
               type="number"
@@ -149,6 +155,7 @@ export default function MaintenanceForm() {
               step="0.01"
               inputMode="decimal"
               placeholder="0.00"
+              disabled={loading}
               required
             />
           </div>
@@ -167,6 +174,7 @@ export default function MaintenanceForm() {
               step="1"
               inputMode="numeric"
               placeholder="Ej: 85000"
+              disabled={loading}
             />
           </div>
         </div>
@@ -183,13 +191,14 @@ export default function MaintenanceForm() {
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Ej: Cambio de aceite 10W40 + filtro"
             maxLength={200}
+            disabled={loading}
           />
         </div>
 
         {error && (
-          <div className={styles.formError} role="alert">
-            <AlertCircle size={16} />
-            {error}
+          <div className={styles.formError} role="alert" aria-live="assertive">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -197,12 +206,12 @@ export default function MaintenanceForm() {
           <button type="submit" className={styles.submitBtn} disabled={loading}>
             {loading ? (
               <>
-                <span className={styles.spinner} />
+                <span className={styles.spinner} aria-hidden="true" />
                 Guardando…
               </>
             ) : (
               <>
-                <Save size={16} />
+                <Save size={16} aria-hidden="true" />
                 Guardar Mantenimiento
               </>
             )}
@@ -210,13 +219,18 @@ export default function MaintenanceForm() {
         </div>
       </form>
 
-      {/* ================ HISTORIAL ================ */}
-      <section className={styles.listSection}>
+      <section
+        className={styles.listSection}
+        aria-label="Historial de mantenimiento"
+      >
         <header className={styles.listHeader}>
           <h3 className={styles.listTitle}>
             Historial
-            {maintenances.length > 0 && (
-              <span className={styles.listCount}> · {maintenances.length}</span>
+            {safeMaintenances.length > 0 && (
+              <span className={styles.listCount}>
+                {' '}
+                · {safeMaintenances.length}
+              </span>
             )}
           </h3>
         </header>
@@ -228,7 +242,7 @@ export default function MaintenanceForm() {
         />
 
         <MaintenanceList
-          maintenances={maintenances}
+          maintenances={safeMaintenances}
           loading={loadingList}
           error={listError}
           onEdit={setMaintenanceEditando}
@@ -236,7 +250,6 @@ export default function MaintenanceForm() {
         />
       </section>
 
-      {/* ================ MODAL DE EDICIÓN ================ */}
       {maintenanceEditando && (
         <MaintenanceEditModal
           key={maintenanceEditando._id || maintenanceEditando.id}

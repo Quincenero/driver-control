@@ -60,6 +60,7 @@
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -159,11 +160,16 @@
   letter-spacing: 0.05em;
 }
 
+.plateInput {
+  text-transform: uppercase;
+}
+
 .odometer {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .cardActions {
@@ -189,7 +195,17 @@
   border: 1px solid transparent;
   cursor: pointer;
   padding: 0.45rem 0.9rem;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.btnPrimary:focus-visible,
+.btnSecondary:focus-visible,
+.btnGhost:focus-visible,
+.btnDanger:focus-visible,
+.iconBtn:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
 }
 
 .btnPrimary {
@@ -217,8 +233,13 @@
   border-color: var(--border-color);
 }
 
-.btnSecondary:hover {
+.btnSecondary:hover:not(:disabled) {
   background: var(--bg-hover);
+}
+
+.btnSecondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btnGhost {
@@ -229,10 +250,15 @@
   font-size: 0.75rem;
 }
 
-.btnGhost:hover {
+.btnGhost:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--accent-blue);
   color: var(--text-primary);
+}
+
+.btnGhost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btnDanger {
@@ -260,8 +286,13 @@
   color: var(--text-muted);
 }
 
-.iconBtn:hover {
+.iconBtn:hover:not(:disabled) {
   color: var(--text-primary);
+}
+
+.iconBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ---------- Estados ---------- */
@@ -292,6 +323,7 @@
 
 .stateError {
   padding: 1rem;
+  margin-bottom: var(--spacing-md);
   background: color-mix(in srgb, var(--accent-red, #f43f5e) 10%, transparent);
   border: 1px solid var(--accent-red, #f43f5e);
   border-radius: var(--radius-md);
@@ -368,6 +400,7 @@
   padding: 0.45rem 0.6rem;
   font-size: 0.85rem;
   font-family: inherit;
+  box-sizing: border-box;
 }
 
 .field input:focus,
@@ -375,6 +408,20 @@
 .field textarea:focus {
   outline: none;
   border-color: var(--accent-green);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .error {
@@ -392,6 +439,21 @@
   margin-top: var(--spacing-sm);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .btnPrimary,
+  .btnSecondary,
+  .btnGhost,
+  .btnDanger,
+  .iconBtn {
+    transition: none;
+  }
+
+  .btnPrimary:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
 @media (max-width: 480px) {
   .header {
     flex-direction: column;
@@ -405,5 +467,9 @@
   .btnPrimary {
     width: 100%;
     justify-content: center;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
   }
 }

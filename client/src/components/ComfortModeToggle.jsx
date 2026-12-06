@@ -24,7 +24,11 @@ export function ComfortModeToggle({ compact = false }) {
       }
     >
       <Glasses size={16} aria-hidden="true" />
-      {!compact && <span>{enabled ? 'Cómoda' : 'Lectura'}</span>}
+      {!compact && (
+        <span className={styles.label}>
+          {enabled ? 'Cómoda' : 'Lectura'}
+        </span>
+      )}
     </button>
   );
 }

@@ -1,68 +1,212 @@
 // server/src/routes/vehicles.js
 import express from 'express';
+import mongoose from 'mongoose';
 import Vehicle from '../models/Vehicle.js';
 import { protect } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
 
-router.get('/active', protect, async (req, res) => {
-  const vehicle = await Vehicle.findOne({
-    owner: req.user._id,
-    isActive: true,
-    status: 'activo',
-  }).sort({ createdAt: -1 });
-  res.json({ vehicle: vehicle ?? null });
-});
+const asyncHandler = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
 
-router.get('/', protect, async (req, res) => {
-  const vehicles = await Vehicle.find({ owner: req.user._id, isActive: true })
-    .sort({ createdAt: -1 })
-    .lean();
-  res.json({ vehicles });
-});
+const isValidObjectId = (id) =>
+  Boolean(id) && mongoose.Types.ObjectId.isValid(String(id));
 
-router.get('/:id', protect, async (req, res) => {
-  const vehicle = await Vehicle.findOne({
-    _id: req.params.id,
-    owner: req.user._id,
-  });
-  if (!vehicle) return res.status(404).json({ message: 'Vehículo no encontrado' });
-  res.json({ vehicle });
-});
+const ALLOWED_CREATE_FIELDS = [
+  'brand',
+  'model',
+  'year',
+  'plate',
+  'color',
+  'fuelType',
+  'status',
+  'odometer',
+  'lastServiceDate',
+  'lastServiceKm',
+  'nextServiceKm',
+  'notes',
+];
 
-router.post('/', protect, async (req, res) => {
-  try {
-    const vehicle = await Vehicle.create({ ...req.body, owner: req.user._id });
-    res.status(201).json({ vehicle });
-  } catch (err) {
-    if (err.code === 11000) {
-      return res.status(409).json({ message: 'La patente ya está registrada' });
+const ALLOWED_UPDATE_FIELDS = [
+  'brand',
+  'model',
+  'year',
+  'plate',
+  'color',
+  'fuelType',
+  'status',
+  'odometer',
+  'lastServiceDate',
+  'lastServiceKm',
+  'nextServiceKm',
+  'notes',
+];
+
+const pickAllowedFields = (source = {}, allowedKeys = []) => {
+  const result = {};
+  for (const key of allowedKeys) {
+    if (source[key] !== undefined) {
+      result[key] = source[key];
     }
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ message: err.message });
-    }
-    res.status(500).json({ message: 'Error al crear el vehículo' });
   }
-});
+  return result;
+};
 
-router.patch('/:id', protect, async (req, res) => {
-  const vehicle = await Vehicle.findOneAndUpdate(
-    { _id: req.params.id, owner: req.user._id },
-    { $set: req.body },
-    { new: true, runValidators: true }
-  );
-  if (!vehicle) return res.status(404).json({ message: 'Vehículo no encontrado' });
-  res.json({ vehicle });
-});
+const validateVehicleId = (req, res, next) => {
+  if (!isValidObjectId(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'ID de vehículo inválido',
+    });
+  }
+  next();
+};
 
-router.delete('/:id', protect, async (req, res) => {
-  const vehicle = await Vehicle.findOneAndUpdate(
-    { _id: req.params.id, owner: req.user._id },
-    { $set: { isActive: false, status: 'baja' } },
-    { new: true }
-  );
-  if (!vehicle) return res.status(404).json({ message: 'Vehículo no encontrado' });
-  res.json({ vehicle });
-});
+router.get(
+  '/active',
+  protect,
+  asyncHandler(async (req, res) => {
+    const vehicle = await Vehicle.findOne({
+      owner: req.user._id,
+      isActive: true,
+      status: 'activo',
+    }).sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      vehicle: vehicle ?? null,
+    });
+  })
+);
+
+router.get(
+  '/',
+  protect,
+  asyncHandler(async (req, res) => {
+    const vehicles = await Vehicle.find({
+      owner: req.user._id,
+      isActive: true,
+    }).sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      count: vehicles.length,
+      vehicles,
+    });
+  })
+);
+
+router.get(
+  '/:id',
+  protect,
+  validateVehicleId,
+  asyncHandler(async (req, res) => {
+    const vehicle = await Vehicle.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
+
+    if (!vehicle) {
+      return res.status(404).json({
+        success: false,
+        message: 'Vehículo no encontrado',
+      });
+    }
+
+    res.json({ success: true, vehicle });
+  })
+);
+
+router.post(
+  '/',
+  protect,
+  asyncHandler(async (req, res) => {
+    try {
+      const payload = pickAllowedFields(req.body, ALLOWED_CREATE_FIELDS);
+      const vehicle = await Vehicle.create({
+        ...payload,
+        owner: req.user._id,
+      });
+
+      res.status(201).json({ success: true, vehicle });
+    } catch (err) {
+      if (err?.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: 'La patente ya está registrada',
+        });
+      }
+      if (err?.name === 'ValidationError') {
+        return res.status(400).json({
+          success: false,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+  })
+);
+
+router.patch(
+  '/:id',
+  protect,
+  validateVehicleId,
+  asyncHandler(async (req, res) => {
+    try {
+      const updates = pickAllowedFields(req.body, ALLOWED_UPDATE_FIELDS);
+
+      const vehicle = await Vehicle.findOneAndUpdate(
+        { _id: req.params.id, owner: req.user._id },
+        { $set: updates },
+        { new: true, runValidators: true }
+      );
+
+      if (!vehicle) {
+        return res.status(404).json({
+          success: false,
+          message: 'Vehículo no encontrado',
+        });
+      }
+
+      res.json({ success: true, vehicle });
+    } catch (err) {
+      if (err?.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: 'La patente ya está registrada',
+        });
+      }
+      if (err?.name === 'ValidationError') {
+        return res.status(400).json({
+          success: false,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+  })
+);
+
+router.delete(
+  '/:id',
+  protect,
+  validateVehicleId,
+  asyncHandler(async (req, res) => {
+    const vehicle = await Vehicle.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id },
+      { $set: { isActive: false, status: 'baja' } },
+      { new: true }
+    );
+
+    if (!vehicle) {
+      return res.status(404).json({
+        success: false,
+        message: 'Vehículo no encontrado',
+      });
+    }
+
+    res.json({ success: true, vehicle });
+  })
+);
 
 export default router;

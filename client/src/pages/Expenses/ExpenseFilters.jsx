@@ -11,78 +11,97 @@ const PERIODOS = [
 
 const CATEGORIAS = ['', 'Peaje', 'Lavado', 'Otro'];
 
-export default function ExpenseFilters({ filtros, onChange, onClear }) {
-  const esFechaPersonalizada = Boolean(filtros.fecha);
+export default function ExpenseFilters({ filtros = {}, onChange, onClear }) {
+  const safeFiltros = filtros ?? {};
+  const currentPeriodo = safeFiltros.periodo || 'hoy';
+  const esFechaPersonalizada = Boolean(safeFiltros.fecha);
 
   const handlePeriodo = (periodo) => {
-    onChange({ ...filtros, periodo, fecha: undefined });
+    onChange?.({ ...safeFiltros, periodo, fecha: undefined });
   };
 
   const handleFecha = (fecha) => {
-    onChange({ ...filtros, fecha: fecha || undefined });
+    onChange?.({ ...safeFiltros, fecha: fecha || undefined });
   };
 
   const handleCategory = (category) => {
-    onChange({ ...filtros, category: category || undefined });
+    onChange?.({ ...safeFiltros, category: category || undefined });
   };
 
   const hayFiltrosActivos =
-    Boolean(filtros.category) ||
-    Boolean(filtros.fecha) ||
-    filtros.periodo !== 'hoy';
+    Boolean(safeFiltros.category) ||
+    Boolean(safeFiltros.fecha) ||
+    currentPeriodo !== 'hoy';
 
   return (
     <div className={styles.filters}>
       <div className={styles.row}>
-        <div className={styles.periods}>
-          {PERIODOS.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              className={`${styles.chip} ${
-                filtros.periodo === p.value && !esFechaPersonalizada ? styles.active : ''
-              }`}
-              onClick={() => handlePeriodo(p.value)}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div
+          className={styles.periods}
+          role="group"
+          aria-label="Filtrar por período"
+        >
+          {PERIODOS.map((p) => {
+            const isActive =
+              currentPeriodo === p.value && !esFechaPersonalizada;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                className={`${styles.chip} ${isActive ? styles.active : ''}`}
+                onClick={() => handlePeriodo(p.value)}
+                aria-pressed={isActive}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className={styles.customDate}>
           <label className={styles.dateLabel} htmlFor="expense-filtro-fecha">
-            <Search size={14} />
+            <Search size={14} aria-hidden="true" />
             Fecha exacta
           </label>
           <input
             id="expense-filtro-fecha"
             type="date"
             className={styles.dateInput}
-            value={filtros.fecha || ''}
+            value={safeFiltros.fecha || ''}
             onChange={(e) => handleFecha(e.target.value)}
           />
         </div>
       </div>
 
       <div className={styles.row}>
-        <div className={styles.categories}>
-          {CATEGORIAS.map((c) => (
-            <button
-              key={c || 'todas'}
-              type="button"
-              className={`${styles.chip} ${
-                (filtros.category || '') === c ? styles.active : ''
-              }`}
-              onClick={() => handleCategory(c)}
-            >
-              {c || 'Todas'}
-            </button>
-          ))}
+        <div
+          className={styles.categories}
+          role="group"
+          aria-label="Filtrar por categoría"
+        >
+          {CATEGORIAS.map((c) => {
+            const isActive = (safeFiltros.category || '') === c;
+            return (
+              <button
+                key={c || 'todas'}
+                type="button"
+                className={`${styles.chip} ${isActive ? styles.active : ''}`}
+                onClick={() => handleCategory(c)}
+                aria-pressed={isActive}
+              >
+                {c || 'Todas'}
+              </button>
+            );
+          })}
         </div>
 
         {hayFiltrosActivos && (
-          <button type="button" className={styles.clearBtn} onClick={onClear}>
-            <X size={14} />
+          <button
+            type="button"
+            className={styles.clearBtn}
+            onClick={onClear}
+          >
+            <X size={14} aria-hidden="true" />
             Limpiar filtros
           </button>
         )}

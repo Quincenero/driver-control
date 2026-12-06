@@ -1,22 +1,34 @@
 // pages/Trips/TripList.jsx
 import styles from './TripList.module.css';
 
-const formatCurrency = (v) =>
-  new Intl.NumberFormat('es-AR', {
-    style: 'currency',
-    currency: 'ARS',
-  }).format(Number(v) || 0);
+const currencyFormatter = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+});
+
+const dateFormatter = new Intl.DateTimeFormat('es-AR');
+
+const formatCurrency = (v) => currencyFormatter.format(Number(v) || 0);
 
 const formatDate = (v) => {
   if (!v) return '—';
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-AR');
+  return Number.isNaN(d.getTime()) ? '—' : dateFormatter.format(d);
 };
 
-export default function TripList({ trips, loading, error, onEdit, onDelete }) {
+export default function TripList({
+  trips = [],
+  loading,
+  error,
+  onEdit,
+  onDelete,
+}) {
+  const safeTrips = Array.isArray(trips) ? trips : [];
+  const showActions = Boolean(onEdit || onDelete);
+
   if (loading) {
     return (
-      <div className={styles.state}>
+      <div className={styles.state} role="status" aria-live="polite">
         <p>Cargando viajes…</p>
       </div>
     );
@@ -24,13 +36,13 @@ export default function TripList({ trips, loading, error, onEdit, onDelete }) {
 
   if (error) {
     return (
-      <div className={styles.state} role="alert">
-        <p style={{ color: 'var(--accent-red, #f43f5e)' }}>{error}</p>
+      <div className={styles.state} role="alert" aria-live="assertive">
+        <p className={styles.errorText}>{error}</p>
       </div>
     );
   }
 
-  if (!trips || trips.length === 0) {
+  if (safeTrips.length === 0) {
     return (
       <div className={styles.state}>
         <p>No hay viajes con esos filtros.</p>
@@ -38,35 +50,35 @@ export default function TripList({ trips, loading, error, onEdit, onDelete }) {
     );
   }
 
-  const showActions = Boolean(onEdit || onDelete);
-
   return (
     <div className={styles.tableResponsive}>
       <table className={styles.table}>
         <thead>
           <tr>
-            <th>Fecha</th>
-            <th>Plataforma</th>
-            <th>Tipo de Pago</th>
-            <th>Monto</th>
-            {showActions && <th aria-label="Acciones"></th>}
+            <th scope="col">Fecha</th>
+            <th scope="col">Plataforma</th>
+            <th scope="col">Tipo de Pago</th>
+            <th scope="col">Monto</th>
+            {showActions && (
+              <th scope="col">
+                <span className={styles.srOnly}>Acciones</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
-          {trips.map((trip) => {
+          {safeTrips.map((trip, index) => {
             const id = trip?._id || trip?.id;
+            const platformLabel = trip?.plataforma || 'N/A';
+
             return (
-              <tr key={id}>
+              <tr key={id || index}>
                 <td>{formatDate(trip?.fecha)}</td>
                 <td>
-                  <span className={styles.platformTag}>
-                    {trip?.plataforma || 'N/A'}
-                  </span>
+                  <span className={styles.platformTag}>{platformLabel}</span>
                 </td>
                 <td>{trip?.tipoPago || 'N/A'}</td>
-                <td className={styles.amount}>
-                  {formatCurrency(trip?.monto)}
-                </td>
+                <td className={styles.amount}>{formatCurrency(trip?.monto)}</td>
                 {showActions && (
                   <td className={styles.actionsCell}>
                     {onEdit && (
@@ -74,9 +86,9 @@ export default function TripList({ trips, loading, error, onEdit, onDelete }) {
                         type="button"
                         className={styles.editBtn}
                         onClick={() => onEdit(trip)}
-                        aria-label="Editar viaje"
+                        aria-label={`Editar viaje en ${platformLabel}`}
                       >
-                        ✎
+                        <span aria-hidden="true">✎</span>
                       </button>
                     )}
                     {onDelete && (
@@ -84,9 +96,9 @@ export default function TripList({ trips, loading, error, onEdit, onDelete }) {
                         type="button"
                         className={styles.deleteBtn}
                         onClick={() => onDelete(id)}
-                        aria-label="Eliminar viaje"
+                        aria-label={`Eliminar viaje en ${platformLabel}`}
                       >
-                        ×
+                        <span aria-hidden="true">×</span>
                       </button>
                     )}
                   </td>

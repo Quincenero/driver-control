@@ -8,6 +8,8 @@ import {
 import { vehiclesApi } from '../api/vehicles';
 import { messageFor } from './queryHelpers';
 
+const EMPTY = [];
+
 const KEYS = {
   all: ['vehicles'],
   list: ['vehicles', 'list'],
@@ -22,13 +24,13 @@ const invalidateAll = (qc) => qc.invalidateQueries({ queryKey: KEYS.all });
 export function useVehicles() {
   const query = useQuery({
     queryKey: KEYS.list,
-    queryFn: () => vehiclesApi.list(),
+    queryFn: ({ signal }) => vehiclesApi.list({ signal }),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
 
   return {
-    vehicles: query.data ?? [],
+    vehicles: Array.isArray(query.data) ? query.data : EMPTY,
     loading: query.isLoading,
     error: query.error
       ? messageFor(query.error, 'Error al cargar vehículos')
@@ -40,7 +42,7 @@ export function useVehicles() {
 export function useActiveVehicle() {
   const query = useQuery({
     queryKey: KEYS.active,
-    queryFn: () => vehiclesApi.active(),
+    queryFn: ({ signal }) => vehiclesApi.active({ signal }),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
@@ -58,14 +60,16 @@ export function useActiveVehicle() {
 export function useVehicle(id) {
   const query = useQuery({
     queryKey: KEYS.detail(id),
-    queryFn: () => vehiclesApi.get(id),
+    queryFn: ({ signal }) => vehiclesApi.get(id, { signal }),
     enabled: Boolean(id),
   });
 
   return {
     vehicle: query.data ?? null,
     loading: query.isLoading,
-    error: query.error ? messageFor(query.error) : '',
+    error: query.error
+      ? messageFor(query.error, 'Error al cargar detalle del vehículo')
+      : '',
   };
 }
 
@@ -74,7 +78,7 @@ export function useVehicle(id) {
 export function useCreateVehicle() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: vehiclesApi.create,
+    mutationFn: (payload) => vehiclesApi.create(payload),
     onSuccess: () => invalidateAll(qc),
   });
 }

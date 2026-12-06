@@ -7,8 +7,36 @@
   font-size: 0.85rem;
 }
 
+.errorText {
+  color: var(--accent-red, #f43f5e);
+  margin: 0;
+}
+
+.deleteAlert {
+  margin-bottom: var(--spacing-sm);
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid var(--accent-red, #f43f5e);
+  color: var(--accent-red, #f43f5e);
+  font-size: 0.8rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .tableResponsive {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .table {
@@ -26,11 +54,13 @@
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 .table td {
   padding: 0.6rem;
   border-bottom: 1px solid var(--bg-hover);
+  vertical-align: middle;
 }
 
 .table tr:hover td {
@@ -45,11 +75,13 @@
   border-radius: var(--radius-full);
   font-size: 0.7rem;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .amount {
   font-weight: 600;
   color: var(--accent-green);
+  white-space: nowrap;
 }
 
 .actionsCell {
@@ -70,17 +102,39 @@
   font-size: 0.85rem;
   line-height: 1;
   font-family: inherit;
-  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.editBtn:hover {
+.editBtn:hover:not(:disabled) {
   border-color: var(--accent-blue, #60a5fa);
   color: var(--accent-blue, #60a5fa);
   background: rgba(96, 165, 250, 0.08);
 }
 
-.deleteBtn:hover {
+.deleteBtn:hover:not(:disabled) {
   border-color: var(--accent-red, #f43f5e);
   color: var(--accent-red, #f43f5e);
   background: rgba(244, 63, 94, 0.08);
+}
+
+.editBtn:focus-visible,
+.deleteBtn:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.editBtn:disabled,
+.deleteBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editBtn,
+  .deleteBtn {
+    transition: none;
+  }
 }

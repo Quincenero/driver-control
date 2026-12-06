@@ -9,6 +9,7 @@ import { documentsApi } from '../api/documents';
 import { messageFor } from './queryHelpers';
 
 const KEYS = {
+  root: ['documents'],
   types: ['documents', 'types'],
   list: ['documents', 'list'],
   alerts: ['documents', 'alerts'],
@@ -16,7 +17,7 @@ const KEYS = {
 };
 
 const invalidateAll = (qc) =>
-  qc.invalidateQueries({ queryKey: ['documents'] });
+  qc.invalidateQueries({ queryKey: KEYS.root });
 
 // ---------- Queries ----------
 
@@ -24,12 +25,15 @@ export function useDocumentTypes() {
   const query = useQuery({
     queryKey: KEYS.types,
     queryFn: () => documentsApi.getTypes(),
-    staleTime: 60 * 60_000, // metadata, no cambia
+    staleTime: 60 * 60_000,
   });
+
   return {
-    types: query.data ?? [],
+    types: Array.isArray(query.data) ? query.data : [],
     loading: query.isLoading,
-    error: query.error ? messageFor(query.error) : '',
+    error: query.error
+      ? messageFor(query.error, 'Error al cargar tipos de documentos')
+      : '',
   };
 }
 
@@ -39,10 +43,13 @@ export function useDocuments() {
     queryFn: () => documentsApi.list(),
     placeholderData: keepPreviousData,
   });
+
   return {
-    documents: query.data ?? [],
+    documents: Array.isArray(query.data) ? query.data : [],
     loading: query.isLoading,
-    error: query.error ? messageFor(query.error, 'Error al cargar documentos') : '',
+    error: query.error
+      ? messageFor(query.error, 'Error al cargar documentos')
+      : '',
     refetch: query.refetch,
   };
 }
@@ -54,24 +61,36 @@ export function useDocumentAlerts() {
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
+
   return {
-    alerts: query.data ?? [],
+    alerts: Array.isArray(query.data) ? query.data : [],
     loading: query.isLoading,
-    error: query.error ? messageFor(query.error) : '',
+    error: query.error
+      ? messageFor(query.error, 'Error al cargar alertas de documentos')
+      : '',
     refetch: query.refetch,
   };
 }
 
 export function useDocumentHistory({ type, vehicle } = {}) {
+  const normalizedParams = {
+    type: type || undefined,
+    vehicle: vehicle || undefined,
+  };
+
   const query = useQuery({
-    queryKey: KEYS.history({ type, vehicle }),
-    queryFn: () => documentsApi.history({ type, vehicle }),
-    enabled: Boolean(type),
+    queryKey: KEYS.history(normalizedParams),
+    queryFn: () => documentsApi.history(normalizedParams),
+    enabled: Boolean(normalizedParams.type),
+    placeholderData: keepPreviousData,
   });
+
   return {
-    history: query.data ?? [],
+    history: Array.isArray(query.data) ? query.data : [],
     loading: query.isLoading,
-    error: query.error ? messageFor(query.error) : '',
+    error: query.error
+      ? messageFor(query.error, 'Error al cargar el historial de documentos')
+      : '',
   };
 }
 
@@ -80,7 +99,7 @@ export function useDocumentHistory({ type, vehicle } = {}) {
 export function useCreateDocument() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: documentsApi.create,
+    mutationFn: (payload) => documentsApi.create(payload),
     onSuccess: () => invalidateAll(qc),
   });
 }

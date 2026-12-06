@@ -1,14 +1,41 @@
 // controllers/maintenanceController.js
+import mongoose from 'mongoose';
 import Maintenance from '../models/maintenance.js';
 import Vehicle from '../models/Vehicle.js';
 import { getDateRange, PERIODOS_VALIDOS } from '../utils/dateRange.js';
 
+const isValidObjectId = (id) =>
+  Boolean(id) && mongoose.Types.ObjectId.isValid(String(id));
+
+const getValidMaintenanceTypes = () => {
+  const enumValues = Maintenance.schema?.path('tipo')?.enumValues;
+  return Array.isArray(enumValues) && enumValues.length > 0 ? enumValues : null;
+};
+
 const parseFechaLocal = (fechaStr) => {
-  if (!fechaStr || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+  if (!fechaStr) return new Date();
+  const str = String(fechaStr).trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+
+  if (!match) {
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  }
+
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const result = new Date(y, m - 1, d);
+
+  if (
+    Number.isNaN(result.getTime()) ||
+    result.getFullYear() !== y ||
+    result.getMonth() !== m - 1 ||
+    result.getDate() !== d
+  ) {
     return new Date();
   }
-  const [y, m, d] = fechaStr.split('-').map(Number);
-  const result = new Date(y, m - 1, d, 0, 0, 0, 0);
+
   const now = new Date();
   result.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
   return result;
@@ -17,6 +44,7 @@ const parseFechaLocal = (fechaStr) => {
 // Validación reutilizable de vehículo
 const isValidVehicle = async (vehiculoId, userId) => {
   if (!vehiculoId) return true;
+  if (!isValidObjectId(vehiculoId)) return false;
   const exists = await Vehicle.exists({ _id: vehiculoId, owner: userId });
   return Boolean(exists);
 };
@@ -35,16 +63,38 @@ export const getMaintenances = async (req, res, next) => {
 
     const filtro = { user: req.user._id };
 
-    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-      const [y, m, d] = fecha.split('-').map(Number);
+    if (fecha) {
+      const fechaStr = String(fecha).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Fecha inválida. Usá el formato YYYY-MM-DD',
+        });
+      }
+      const [y, m, d] = fechaStr.split('-').map(Number);
       const desde = new Date(y, m - 1, d, 0, 0, 0, 0);
       const hasta = new Date(y, m - 1, d, 23, 59, 59, 999);
+
+      if (
+        Number.isNaN(desde.getTime()) ||
+        desde.getFullYear() !== y ||
+        desde.getMonth() !== m - 1 ||
+        desde.getDate() !== d
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Fecha calendario inválida',
+        });
+      }
+
       filtro.fecha = { $gte: desde, $lte: hasta };
     } else {
       filtro.fecha = getDateRange(periodo);
     }
 
-    if (tipo) filtro.tipo = tipo;
+    if (tipo) {
+      filtro.tipo = String(tipo).trim();
+    }
 
     const maintenances = await Maintenance.find(filtro)
       .populate('vehiculo', 'brand model plate')
@@ -61,7 +111,23 @@ export const getMaintenances = async (req, res, next) => {
 // POST /api/maintenance
 export const createMaintenance = async (req, res, next) => {
   try {
-    const { tipo, costo, descripcion, fecha, kilometraje, vehiculo } = req.body;
+    const { tipo, costo, descripcion, fecha, kilometraje, vehiculo } = req.body || {};
+    const cleanTipo = typeof tipo === 'string' ? tipo.trim() : '';
+
+    if (!cleanTipo) {
+      return res.status(400).json({
+        success: false,
+        message: 'El tipo de mantenimiento es obligatorio',
+      });
+    }
+
+    const validTypes = getValidMaintenanceTypes();
+    if (validTypes && !validTypes.includes(cleanTipo)) {
+      return res.status(400).json({
+        success: false,
+        message: `Tipo de mantenimiento inválido. Válidos: ${validTypes.join(', ')}`,
+      });
+    }
 
     const costoNum = Number(costo);
     if (!Number.isFinite(costoNum) || costoNum <= 0) {
@@ -92,9 +158,9 @@ export const createMaintenance = async (req, res, next) => {
 
     const maintenance = await Maintenance.create({
       user: req.user._id,
-      tipo,
+      tipo: cleanTipo,
       costo: costoNum,
-      descripcion: descripcion?.trim() || '',
+      descripcion: descripcion ? String(descripcion).trim() : '',
       fecha: parseFechaLocal(fecha),
       kilometraje: kmNum,
       vehiculo: vehiculo || null,
@@ -118,10 +184,12 @@ export const getMaintenanceSummary = async (req, res, next) => {
       });
     }
 
+    const userId = new mongoose.Types.ObjectId(req.user._id);
+
     const summary = await Maintenance.aggregate([
       {
         $match: {
-          user: req.user._id,
+          user: userId,
           fecha: getDateRange(periodo),
         },
       },
@@ -144,6 +212,13 @@ export const getMaintenanceSummary = async (req, res, next) => {
 // PUT /api/maintenance/:id
 export const updateMaintenance = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de registro inválido',
+      });
+    }
+
     const maintenance = await Maintenance.findOne({
       _id: req.params.id,
       user: req.user._id,
@@ -156,9 +231,19 @@ export const updateMaintenance = async (req, res, next) => {
       });
     }
 
-    const { tipo, costo, descripcion, fecha, kilometraje, vehiculo } = req.body;
+    const { tipo, costo, descripcion, fecha, kilometraje, vehiculo } = req.body || {};
 
-    if (tipo !== undefined) maintenance.tipo = tipo;
+    if (tipo !== undefined) {
+      const cleanTipo = String(tipo).trim();
+      const validTypes = getValidMaintenanceTypes();
+      if (!cleanTipo || (validTypes && !validTypes.includes(cleanTipo))) {
+        return res.status(400).json({
+          success: false,
+          message: 'Tipo de mantenimiento inválido',
+        });
+      }
+      maintenance.tipo = cleanTipo;
+    }
 
     if (descripcion !== undefined) {
       maintenance.descripcion = String(descripcion).trim();
@@ -179,7 +264,7 @@ export const updateMaintenance = async (req, res, next) => {
       maintenance.kilometraje = kmNum;
     }
 
-    // ✅ Vehículo FUERA del bloque de kilometraje
+    // Vehículo fuera del bloque de kilometraje
     if (vehiculo !== undefined) {
       const ok = await isValidVehicle(vehiculo, req.user._id);
       if (!ok) {
@@ -213,16 +298,25 @@ export const updateMaintenance = async (req, res, next) => {
 // DELETE /api/maintenance/:id
 export const deleteMaintenance = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de registro inválido',
+      });
+    }
+
     const maintenance = await Maintenance.findOneAndDelete({
       _id: req.params.id,
       user: req.user._id,
     });
+
     if (!maintenance) {
       return res.status(404).json({
         success: false,
         message: 'Registro no encontrado',
       });
     }
+
     res.json({ success: true, message: 'Registro eliminado' });
   } catch (error) {
     next(error);

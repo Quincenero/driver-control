@@ -104,7 +104,7 @@
 }
 
 .btnPrimary:hover {
-  background: var(--accent-green-hover);
+  background: var(--accent-green-hover, var(--accent-green));
 }
 
 /* ---------- Empty state ---------- */
@@ -174,8 +174,7 @@
     display: none;
   }
 
-  .btnManage,
-  .btnPrimary {
+  .btnManage {
     padding: 0.4rem;
   }
 

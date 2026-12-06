@@ -1,23 +1,24 @@
 /* ============================================
-   1. IMPORTACIÓN DE VARIABLES GLOBALES
+1. IMPORTACIÓN DE VARIABLES GLOBALES
    ============================================ */
 @import '../../styles/variables.css';
 
 /* ============================================
-   2. LAYOUT PRINCIPAL
+2. LAYOUT PRINCIPAL
    ============================================ */
 .formContainer {
-  max-width: 720px;   
+  max-width: 720px;
   margin: 0 auto;
   padding: var(--spacing-md);
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-family);
 }
 
 /* ============================================
-   3. HEADER DE LA PÁGINA
+3. HEADER DE LA PÁGINA
    ============================================ */
 .formHeader {
   display: flex;
@@ -70,7 +71,7 @@
 }
 
 /* ============================================
-   4. TARJETA DEL FORMULARIO
+4. TARJETA DEL FORMULARIO
    ============================================ */
 .formCard {
   background: var(--bg-secondary);
@@ -83,7 +84,7 @@
 }
 
 /* ============================================
-   5. CAMPOS DEL FORMULARIO
+5. CAMPOS DEL FORMULARIO
    ============================================ */
 .formGroup {
   display: flex;
@@ -99,15 +100,6 @@
   font-weight: 500;
 }
 
-.optional {
-  font-size: 0.65rem;
-  color: var(--text-muted);
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  margin-left: 0.3rem;
-}
-
 .formInput,
 .formSelect {
   width: 100%;
@@ -121,10 +113,11 @@
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   -webkit-appearance: none;
   appearance: none;
+  box-sizing: border-box;
 }
 
-.formInput:hover,
-.formSelect:hover {
+.formInput:hover:not(:disabled),
+.formSelect:hover:not(:disabled) {
   border-color: var(--border-hover);
 }
 
@@ -136,12 +129,23 @@
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
 }
 
+.formInput:focus-visible,
+.formSelect:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.formInput:disabled,
+.formSelect:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .formInput::placeholder {
   color: var(--text-muted);
   opacity: 0.7;
 }
 
-/* Select custom arrow */
 .formSelect {
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
@@ -156,14 +160,13 @@
   color: var(--text-primary);
 }
 
-/* Input de fecha/hora: fix del color del ícono nativo */
 .formInput[type='date'],
 .formInput[type='time'] {
   color-scheme: dark;
 }
 
 /* ============================================
-   6. FILA DE DOS COLUMNAS (fecha + hora)
+6. FILA DE DOS COLUMNAS
    ============================================ */
 .formRow {
   display: grid;
@@ -172,7 +175,7 @@
 }
 
 /* ============================================
-   7. MENSAJE DE ERROR
+7. MENSAJE DE ERROR
    ============================================ */
 .formError {
   display: flex;
@@ -195,7 +198,7 @@
 }
 
 /* ============================================
-   8. BOTONES
+8. BOTONES
    ============================================ */
 .formActions {
   display: flex;
@@ -239,7 +242,6 @@
   box-shadow: none;
 }
 
-/* Spinner dentro del botón */
 .spinner {
   width: 14px;
   height: 14px;
@@ -279,9 +281,26 @@
   font-weight: 400;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .formError,
+  .spinner {
+    animation: none;
+  }
+
+  .backBtn,
+  .formInput,
+  .formSelect,
+  .submitBtn {
+    transition: none;
+  }
+
+  .submitBtn:hover:not(:disabled) {
+    transform: none;
+  }
+}
 
 /* ============================================
-   9. RESPONSIVE
+9. RESPONSIVE
    ============================================ */
 @media (max-width: 480px) {
   .formContainer {

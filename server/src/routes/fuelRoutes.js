@@ -1,20 +1,39 @@
 import express from 'express';
-import { getFuels, 
-        createFuel,
-        getFuelSummary,
-        updateFuel,
-        deleteFuel } from '../controllers/fuelController.js';
+import mongoose from 'mongoose';
+import {
+  getFuels,
+  createFuel,
+  getFuelSummary,
+  updateFuel,
+  deleteFuel,
+} from '../controllers/fuelController.js';
 import { protect } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
 
-router.route('/')
+const validateObjectId = (req, res, next) => {
+  if (!mongoose.Types.ObjectId.isValid(String(req.params.id || ''))) {
+    return res.status(400).json({
+      success: false,
+      message: 'ID de combustible inválido',
+    });
+  }
+  next();
+};
+
+// Rutas específicas primero
+router.get('/summary', protect, getFuelSummary);
+
+// Rutas genéricas
+router
+  .route('/')
   .get(protect, getFuels)
   .post(protect, createFuel);
 
-router.get('/summary', protect, getFuelSummary);
-
-router.route('/:id')
+// Rutas con :id
+router
+  .route('/:id')
+  .all(validateObjectId)
   .put(protect, updateFuel)
   .delete(protect, deleteFuel);
 

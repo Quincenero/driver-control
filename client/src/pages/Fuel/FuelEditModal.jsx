@@ -1,7 +1,8 @@
 // pages/Fuel/FuelEditModal.jsx
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Save, X, AlertCircle } from 'lucide-react';
 import api from '../../api/axiosConfig';
+import { messageFor } from '../../hooks/queryHelpers';
 import styles from './FuelEditModal.module.css';
 
 const toInputDate = (v) => {
@@ -13,20 +14,26 @@ const toInputDate = (v) => {
 };
 
 export default function FuelEditModal({ fuel, onClose, onSaved }) {
+  const titleId = useId();
   const [tipo, setTipo] = useState(fuel?.tipo || 'Nafta');
-  const [total, setTotal] = useState(() => String(fuel?.total ?? ''));
+  const [total, setTotal] = useState(() =>
+    fuel?.total != null ? String(fuel.total) : ''
+  );
   const [lugarCarga, setLugarCarga] = useState(fuel?.lugarCarga || '');
   const [fecha, setFecha] = useState(() => toInputDate(fuel?.fecha));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!fuel) return;
     const handler = (e) => {
       if (e.key === 'Escape' && !loading) onClose();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [loading, onClose]);
+  }, [fuel, loading, onClose]);
+
+  if (!fuel) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,11 +41,13 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
 
     const totalNum = Number(total);
     if (!Number.isFinite(totalNum) || totalNum <= 0) {
-      setError('Ingresa un total válido mayor a 0');
+      setError('Ingresá un total válido mayor a 0');
       return;
     }
-    if (!lugarCarga.trim()) {
-      setError('Ingresa el lugar de carga');
+
+    const trimmedLugar = lugarCarga.trim();
+    if (!trimmedLugar) {
+      setError('Ingresá el lugar de carga');
       return;
     }
 
@@ -48,19 +57,16 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
       const res = await api.put(`/fuel/${id}`, {
         tipo,
         total: totalNum,
-        lugarCarga: lugarCarga.trim(),
+        lugarCarga: trimmedLugar,
         fecha,
       });
-      onSaved(res.data?.fuel);
+      onSaved?.(res.data?.fuel);
     } catch (err) {
-      if (err.response?.status === 401) return;
-      setError(err.response?.data?.message || 'Error al actualizar');
+      setError(messageFor(err, 'Error al actualizar el combustible'));
     } finally {
       setLoading(false);
     }
   };
-
-  if (!fuel) return null;
 
   return (
     <div
@@ -69,9 +75,16 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
         if (e.target === e.currentTarget && !loading) onClose();
       }}
     >
-      <div className={styles.modal} role="dialog" aria-modal="true">
+      <div
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <header className={styles.header}>
-          <h3 className={styles.title}>Editar Combustible</h3>
+          <h3 id={titleId} className={styles.title}>
+            Editar Combustible
+          </h3>
           <button
             type="button"
             className={styles.closeBtn}
@@ -79,31 +92,37 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
             disabled={loading}
             aria-label="Cerrar"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </header>
 
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.row}>
             <div className={styles.group}>
-              <label className={styles.label} htmlFor="edit-fecha">Fecha</label>
+              <label className={styles.label} htmlFor="edit-fecha">
+                Fecha
+              </label>
               <input
                 id="edit-fecha"
                 type="date"
                 className={styles.input}
                 value={fecha}
                 onChange={(e) => setFecha(e.target.value)}
+                disabled={loading}
                 required
               />
             </div>
 
             <div className={styles.group}>
-              <label className={styles.label} htmlFor="edit-tipo">Tipo</label>
+              <label className={styles.label} htmlFor="edit-tipo">
+                Tipo
+              </label>
               <select
                 id="edit-tipo"
                 className={styles.select}
                 value={tipo}
                 onChange={(e) => setTipo(e.target.value)}
+                disabled={loading}
               >
                 <option value="Nafta">Nafta</option>
                 <option value="Diesel">Diesel</option>
@@ -114,7 +133,9 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
           </div>
 
           <div className={styles.group}>
-            <label className={styles.label} htmlFor="edit-total">Total</label>
+            <label className={styles.label} htmlFor="edit-total">
+              Total
+            </label>
             <input
               id="edit-total"
               type="number"
@@ -124,12 +145,15 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
               min="0.01"
               step="0.01"
               inputMode="decimal"
+              disabled={loading}
               required
             />
           </div>
 
           <div className={styles.group}>
-            <label className={styles.label} htmlFor="edit-lugar">Lugar de carga</label>
+            <label className={styles.label} htmlFor="edit-lugar">
+              Lugar de carga
+            </label>
             <input
               id="edit-lugar"
               type="text"
@@ -138,30 +162,40 @@ export default function FuelEditModal({ fuel, onClose, onSaved }) {
               onChange={(e) => setLugarCarga(e.target.value)}
               placeholder="Ej: YPF Av. Corrientes"
               maxLength={120}
+              disabled={loading}
               required
             />
           </div>
 
           {error && (
-            <div className={styles.error} role="alert">
-              <AlertCircle size={16} />
-              {error}
+            <div className={styles.error} role="alert" aria-live="assertive">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
           <div className={styles.actions}>
-            <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={loading}>
+            <button
+              type="button"
+              className={styles.cancelBtn}
+              onClick={onClose}
+              disabled={loading}
+            >
               Cancelar
             </button>
-            <button type="submit" className={styles.saveBtn} disabled={loading}>
+            <button
+              type="submit"
+              className={styles.saveBtn}
+              disabled={loading}
+            >
               {loading ? (
                 <>
-                  <span className={styles.spinner} />
+                  <span className={styles.spinner} aria-hidden="true" />
                   Guardando…
                 </>
               ) : (
                 <>
-                  <Save size={16} />
+                  <Save size={16} aria-hidden="true" />
                   Guardar cambios
                 </>
               )}

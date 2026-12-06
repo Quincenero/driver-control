@@ -1,5 +1,5 @@
 // src/pages/Documents/Documents.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -17,6 +17,7 @@ import {
   useArchiveDocument,
 } from '../../hooks/useDocuments';
 import { useVehicles } from '../../hooks/useVehicles';
+import { messageFor } from '../../hooks/queryHelpers';
 import {
   DOCUMENT_ICONS,
   PERIOD_LABELS,
@@ -51,6 +52,7 @@ const emptyForm = (type = 'vtv', meta = {}) => ({
 });
 
 function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
+  const titleId = useId();
   const isRenew = Boolean(initial?.__renew);
   const isEdit = Boolean(initial?._id) && !isRenew;
 
@@ -66,7 +68,9 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
       vehicle: initial.vehicle?._id ?? initial.vehicle ?? '',
       number: initial.number ?? '',
       issuedBy: initial.issuedBy ?? '',
-      issueDate: isRenew ? todayISO() : initial.issueDate?.slice(0, 10) ?? todayISO(),
+      issueDate: isRenew
+        ? todayISO()
+        : initial.issueDate?.slice(0, 10) ?? todayISO(),
       periodicity: initial.periodicity ?? 'anual',
       reminderDays: initial.reminderDays ?? 30,
       renewalUrl: initial.renewalUrl ?? '',
@@ -75,9 +79,24 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
   });
   const [submitError, setSubmitError] = useState('');
 
-    const create = useCreateDocument();
+  const create = useCreateDocument();
   const update = useUpdateDocument();
   const renew = useRenewDocument();
+
+  const isPending = create.isPending || update.isPending || renew.isPending;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !isPending) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, isPending, onClose]);
 
   const computedExpiry = useMemo(
     () => calculateExpiresAt(form.issueDate, form.periodicity),
@@ -108,6 +127,10 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
 
     const payload = {
       ...form,
+      number: form.number.trim(),
+      issuedBy: form.issuedBy.trim(),
+      renewalUrl: form.renewalUrl.trim(),
+      notes: form.notes.trim(),
       vehicle: needsVehicle ? form.vehicle || null : null,
     };
 
@@ -121,26 +144,24 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
       }
       onClose();
     } catch (err) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'No se pudo guardar el documento';
-      setSubmitError(msg);
+      setSubmitError(messageFor(err, 'No se pudo guardar el documento'));
     }
   };
 
-  const isPending = create.isPending || update.isPending || renew.isPending;
-
   return (
-    <div className={styles.modalOverlay} onClick={onClose}>
+    <div
+      className={styles.modalOverlay}
+      onClick={() => !isPending && onClose()}
+    >
       <div
         className={styles.modal}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
       >
         <header className={styles.modalHeader}>
-          <h2>
+          <h2 id={titleId}>
             {isRenew
               ? 'Registrar renovación'
               : isEdit
@@ -151,9 +172,10 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
             type="button"
             className={styles.iconBtn}
             onClick={onClose}
-            aria-label="Cerrar"
+            disabled={isPending}
+            aria-label="Cerrar modal"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </header>
 
@@ -170,7 +192,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
             <select
               value={form.type}
               onChange={(e) => handleTypeChange(e.target.value)}
-              disabled={isRenew || isEdit}
+              disabled={isRenew || isEdit || isPending}
             >
               {types.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -186,6 +208,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
               <select
                 value={form.vehicle}
                 onChange={(e) => set('vehicle', e.target.value)}
+                disabled={isPending}
                 required
               >
                 <option value="">Seleccioná un vehículo</option>
@@ -210,6 +233,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
                 type="text"
                 value={form.number}
                 onChange={(e) => set('number', e.target.value)}
+                disabled={isPending}
               />
             </label>
             <label className={styles.field}>
@@ -218,6 +242,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
                 type="text"
                 value={form.issuedBy}
                 onChange={(e) => set('issuedBy', e.target.value)}
+                disabled={isPending}
               />
             </label>
           </div>
@@ -229,6 +254,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
                 type="date"
                 value={form.issueDate}
                 onChange={(e) => set('issueDate', e.target.value)}
+                disabled={isPending}
                 required
               />
             </label>
@@ -237,6 +263,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
               <select
                 value={form.periodicity}
                 onChange={(e) => set('periodicity', e.target.value)}
+                disabled={isPending}
               >
                 {Object.entries(PERIOD_LABELS).map(([v, l]) => (
                   <option key={v} value={v}>
@@ -262,6 +289,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
                 max={365}
                 value={form.reminderDays}
                 onChange={(e) => set('reminderDays', Number(e.target.value))}
+                disabled={isPending}
               />
             </label>
             <label className={styles.field}>
@@ -270,6 +298,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
                 type="url"
                 value={form.renewalUrl}
                 onChange={(e) => set('renewalUrl', e.target.value)}
+                disabled={isPending}
                 placeholder="https://…"
               />
             </label>
@@ -282,10 +311,15 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
               maxLength={500}
               value={form.notes}
               onChange={(e) => set('notes', e.target.value)}
+              disabled={isPending}
             />
           </label>
 
-          {submitError && <div className={styles.error}>{submitError}</div>}
+          {submitError && (
+            <div className={styles.error} role="alert" aria-live="assertive">
+              {submitError}
+            </div>
+          )}
 
           <div className={styles.formActions}>
             <button
@@ -299,9 +333,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
             <button
               type="submit"
               className={styles.btnPrimary}
-              disabled={
-                isPending || (needsVehicle && !form.vehicle)
-              }
+              disabled={isPending || (needsVehicle && !form.vehicle)}
             >
               {isPending ? 'Guardando…' : 'Guardar'}
             </button>
@@ -315,49 +347,65 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
 export default function Documents() {
   const [filter, setFilter] = useState('todos');
   const [modal, setModal] = useState(null);
+  const [archiveError, setArchiveError] = useState('');
 
   const { documents, loading, error } = useDocuments();
   const { types } = useDocumentTypes();
   const { vehicles } = useVehicles();
   const archive = useArchiveDocument();
 
+  const safeDocuments = useMemo(
+    () => (Array.isArray(documents) ? documents : []),
+    [documents]
+  );
+
   const filtered = useMemo(() => {
-    if (filter === 'todos') return documents;
-    return documents.filter((d) => d.status === filter);
-  }, [documents, filter]);
+    if (filter === 'todos') return safeDocuments;
+    return safeDocuments.filter((d) => d.status === filter);
+  }, [safeDocuments, filter]);
 
   const counts = useMemo(() => {
-    const base = { todos: documents.length };
-    for (const d of documents) base[d.status] = (base[d.status] ?? 0) + 1;
+    const base = { todos: safeDocuments.length };
+    for (const d of safeDocuments) {
+      base[d.status] = (base[d.status] ?? 0) + 1;
+    }
     return base;
-  }, [documents]);
+  }, [safeDocuments]);
 
-  const openCreate = () => setModal({ mode: 'create', doc: null });
-  const openEdit = (doc) => setModal({ mode: 'edit', doc });
-  const openRenew = (doc) =>
+  const openCreate = () => {
+    setArchiveError('');
+    setModal({ mode: 'create', doc: null });
+  };
+  const openEdit = (doc) => {
+    setArchiveError('');
+    setModal({ mode: 'edit', doc });
+  };
+  const openRenew = (doc) => {
+    setArchiveError('');
     setModal({ mode: 'renew', doc: { ...doc, __renew: true } });
+  };
   const closeModal = () => setModal(null);
 
   const handleArchive = async (doc) => {
     const label = doc.typeLabel ?? doc.type;
-    if (!confirm(`¿Archivar "${label}"? Se guardará en el historial.`)) return;
+    if (!window.confirm(`¿Archivar "${label}"? Se guardará en el historial.`)) {
+      return;
+    }
+    setArchiveError('');
     try {
       await archive.mutateAsync(doc._id);
     } catch (err) {
-      alert(err?.response?.data?.message || 'No se pudo archivar');
+      setArchiveError(messageFor(err, 'No se pudo archivar el documento'));
     }
   };
 
-  // Esperamos los types antes de mostrar el botón "Nuevo" porque el form
-  // los necesita para renderizar los selects.
-  const typesReady = types.length > 0;
+  const typesReady = Array.isArray(types) && types.length > 0;
 
   return (
     <div className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1>
-            <span>Mis </span>Documentos</h1>
+          <h1>Mis Documentos</h1>
           <p className={styles.subtitle}>
             VTV, licencias, seguro y habilitaciones
           </p>
@@ -368,7 +416,7 @@ export default function Documents() {
           onClick={openCreate}
           disabled={!typesReady}
         >
-          <Plus size={16} /> Nuevo documento
+          <Plus size={16} aria-hidden="true" /> Nuevo documento
         </button>
       </header>
 
@@ -391,9 +439,23 @@ export default function Documents() {
         ))}
       </nav>
 
-      {loading && <div className={styles.state}>Cargando documentos…</div>}
+      {archiveError && (
+        <div className={styles.stateError} role="alert" aria-live="assertive">
+          {archiveError}
+        </div>
+      )}
 
-      {error && <div className={styles.stateError}>{error}</div>}
+      {loading && (
+        <div className={styles.state} role="status" aria-live="polite">
+          Cargando documentos…
+        </div>
+      )}
+
+      {error && (
+        <div className={styles.stateError} role="alert" aria-live="assertive">
+          {error}
+        </div>
+      )}
 
       {!loading && !error && filtered.length === 0 && (
         <div className={styles.empty}>
@@ -480,14 +542,14 @@ export default function Documents() {
                     className={styles.btnGhost}
                     onClick={() => openRenew(doc)}
                   >
-                    <RefreshCw size={14} /> Renovar
+                    <RefreshCw size={14} aria-hidden="true" /> Renovar
                   </button>
                   <button
                     type="button"
                     className={styles.btnGhost}
                     onClick={() => openEdit(doc)}
                   >
-                    <Pencil size={14} /> Editar
+                    <Pencil size={14} aria-hidden="true" /> Editar
                   </button>
                   <button
                     type="button"
@@ -495,7 +557,7 @@ export default function Documents() {
                     onClick={() => handleArchive(doc)}
                     disabled={archive.isPending}
                   >
-                    <Trash2 size={14} /> Archivar
+                    <Trash2 size={14} aria-hidden="true" /> Archivar
                   </button>
                 </footer>
               </article>
@@ -509,8 +571,8 @@ export default function Documents() {
           open
           onClose={closeModal}
           initial={modal.doc}
-          vehicles={vehicles}
-          types={types}
+          vehicles={Array.isArray(vehicles) ? vehicles : []}
+          types={Array.isArray(types) ? types : []}
         />
       )}
     </div>

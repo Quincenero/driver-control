@@ -18,6 +18,7 @@
 }
 
 .periods,
+.categories,
 .types {
   display: flex;
   flex-wrap: wrap;
@@ -34,12 +35,18 @@
   font-size: 0.75rem;
   font-weight: 500;
   font-family: inherit;
-  transition: all 0.15s;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .chip:hover {
   border-color: var(--accent-green);
   color: var(--text-primary);
+}
+
+.chip:focus-visible,
+.clearBtn:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
 }
 
 .chip.active {
@@ -83,6 +90,11 @@
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
 }
 
+.dateInput:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
 .clearBtn {
   display: inline-flex;
   align-items: center;
@@ -95,9 +107,17 @@
   cursor: pointer;
   font-size: 0.75rem;
   font-family: inherit;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .clearBtn:hover {
   border-color: var(--accent-red, #f43f5e);
   color: var(--accent-red, #f43f5e);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip,
+  .clearBtn {
+    transition: none;
+  }
 }

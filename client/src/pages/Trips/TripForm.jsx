@@ -1,5 +1,5 @@
 // pages/Trips/TripForm.jsx
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
 import api from '../../api/axiosConfig';
@@ -10,26 +10,30 @@ import TripFilters from './TripFilters';
 import TripEditModal from './TripEditModal';
 import styles from './TripForm.module.css';
 
-const localToday = () => {
+const getLocalToday = () => {
   const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 const FILTROS_DEFAULT = { periodo: 'hoy' };
 
 export default function TripForm() {
-  const [fecha, setFecha] = useState(localToday);
+  const today = getLocalToday();
+
+  const [fecha, setFecha] = useState(today);
   const [hora, setHora] = useState('');
   const [plataforma, setPlataforma] = useState('Taxi');
   const [tipoPago, setTipoPago] = useState('efectivo');
   const [monto, setMonto] = useState('');
   const [loading, setLoading] = useState(false);
+  const [slowRequest, setSlowRequest] = useState(false);
   const [error, setError] = useState('');
 
   const [filtros, setFiltros] = useState(FILTROS_DEFAULT);
   const [tripEditando, setTripEditando] = useState(null);
 
+  const slowTimerRef = useRef(null);
   const navigate = useNavigate();
 
   const {
@@ -39,13 +43,42 @@ export default function TripForm() {
     refetch,
   } = useTrips(filtros);
 
+  const isBusy = loading || loadingList;
+
+  const clearSlowTimer = () => {
+    if (slowTimerRef.current) {
+      clearTimeout(slowTimerRef.current);
+      slowTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (isBusy) {
+      slowTimerRef.current = setTimeout(() => {
+        setSlowRequest(true);
+      }, 3500);
+    } else {
+      clearSlowTimer();
+    }
+
+    return () => {
+      clearSlowTimer();
+    };
+  }, [isBusy]);
+
+  const handleRefetch = async () => {
+    clearSlowTimer();
+    setSlowRequest(false);
+    await refetch();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
     const montoNum = Number(monto);
     if (!Number.isFinite(montoNum) || montoNum <= 0) {
-      setError('Ingresa un monto válido mayor a 0');
+      setError('Ingresá un monto válido mayor a 0');
       return;
     }
 
@@ -53,15 +86,17 @@ export default function TripForm() {
     try {
       await api.post('/trips', {
         fecha,
-        hora: hora || undefined,
+        ...(hora ? { hora } : {}),
         plataforma,
         tipoPago,
         monto: montoNum,
       });
       setMonto('');
       setHora('');
-      refetch();
+      await handleRefetch();
     } catch (err) {
+      clearSlowTimer();
+      setSlowRequest(false);
       if (err.response?.status === 401) return;
       setError(err.response?.data?.message || 'Error al registrar el viaje');
     } finally {
@@ -71,17 +106,21 @@ export default function TripForm() {
 
   const handleDelete = async (id) => {
     if (!window.confirm('¿Eliminar este viaje?')) return;
+    setError('');
     try {
       await api.delete(`/trips/${id}`);
-      refetch();
+      await handleRefetch();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error al eliminar');
+      clearSlowTimer();
+      setSlowRequest(false);
+      if (err.response?.status === 401) return;
+      setError(err.response?.data?.message || 'Error al eliminar el viaje');
     }
   };
 
-  const handleSaved = () => {
+  const handleSaved = async () => {
     setTripEditando(null);
-    refetch();
+    await handleRefetch();
   };
 
   return (
@@ -103,22 +142,39 @@ export default function TripForm() {
       <form className={styles.formCard} onSubmit={handleSubmit}>
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="fecha">Fecha</label>
+            <label className={styles.formLabel} htmlFor="fecha">
+              Fecha
+            </label>
             <input
               id="fecha"
               type="date"
               className={styles.formInput}
               value={fecha}
-              max={localToday()}
+              max={today}
               onChange={(e) => setFecha(e.target.value)}
               required
             />
-          </div>          
+          </div>
+
+          <div className={styles.formGroup}>
+            <label className={styles.formLabel} htmlFor="hora">
+              Hora <span className={styles.optional}>(opcional)</span>
+            </label>
+            <input
+              id="hora"
+              type="time"
+              className={styles.formInput}
+              value={hora}
+              onChange={(e) => setHora(e.target.value)}
+            />
+          </div>
         </div>
 
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="plataforma">Plataforma</label>
+            <label className={styles.formLabel} htmlFor="plataforma">
+              Plataforma
+            </label>
             <select
               id="plataforma"
               className={styles.formSelect}
@@ -133,7 +189,9 @@ export default function TripForm() {
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="tipoPago">Tipo de Pago</label>
+            <label className={styles.formLabel} htmlFor="tipoPago">
+              Tipo de Pago
+            </label>
             <select
               id="tipoPago"
               className={styles.formSelect}
@@ -150,7 +208,9 @@ export default function TripForm() {
         </div>
 
         <div className={styles.formGroup}>
-          <label className={styles.formLabel} htmlFor="monto">Monto</label>
+          <label className={styles.formLabel} htmlFor="monto">
+            Monto
+          </label>
           <input
             id="monto"
             type="number"
@@ -164,6 +224,12 @@ export default function TripForm() {
             required
           />
         </div>
+
+        {slowRequest && (
+          <p className={styles.formLabel} role="status">
+            Conectando con el servidor, puede tardar unos segundos si estaba en reposo…
+          </p>
+        )}
 
         {error && (
           <div className={styles.formError} role="alert">
@@ -218,7 +284,7 @@ export default function TripForm() {
 
       {tripEditando && (
         <TripEditModal
-        key={tripEditando._id || tripEditando.id}
+          key={tripEditando._id || tripEditando.id}
           trip={tripEditando}
           onClose={() => setTripEditando(null)}
           onSaved={handleSaved}

@@ -7,9 +7,9 @@
 
 /* --- Utilidades globales --- */
 .container {
-  max-width: var(--breakpoint-wide);
+  max-width: var(--max-width);
   margin: 0 auto;
-  padding: 0 var(--spacing-base);
+  padding: 0 var(--spacing-md);
 }
 
 .sr-only {
@@ -20,10 +20,11 @@
   margin: -1px !important;
   overflow: hidden !important;
   clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
   border: 0 !important;
 }
 
-/* --- Animación de carga (opcional) --- */
+/* --- Animación de carga --- */
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
@@ -39,17 +40,16 @@
    ============================================ */
 
 .comfort-mode {
-  /* Texto más claro en todos los niveles */
   --text-primary: #ffffff;
-  --text-secondary: #e8edf2;
-  --text-muted: #c8d0d8;
+  --text-secondary: #edf2f7;
+  --text-muted: #d2dae2;
 
-  /* Bordes más visibles */
-  --border-color: #3a3a4a;
-  --bg-hover: #262640;
+  --border-color: #4a4a64;
+  --border-hover: #646488;
+  --bg-hover: rgba(255, 255, 255, 0.08);
+  --bg-active: rgba(255, 255, 255, 0.12);
 }
 
-/* Números: más gruesos y alineados tabularmente */
 .comfort-mode [class*='amount'],
 .comfort-mode [class*='Amount'],
 .comfort-mode [class*='statValue'],
@@ -61,7 +61,6 @@
   letter-spacing: -0.01em;
 }
 
-/* Labels chicos: más peso y contraste */
 .comfort-mode [class*='statLabel'],
 .comfort-mode [class*='metricLabel'],
 .comfort-mode [class*='periodLabel'],
@@ -70,28 +69,35 @@
 .comfort-mode [class*='subtitle'] {
   font-weight: 600 !important;
   color: var(--text-secondary) !important;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
 }
 
-/* Tablas: más aire entre filas */
 .comfort-mode table td,
 .comfort-mode table th {
   padding-top: 0.85rem !important;
   padding-bottom: 0.85rem !important;
 }
 
-/* Inputs: texto más claro y borde más marcado */
 .comfort-mode input,
 .comfort-mode select,
 .comfort-mode textarea {
   color: var(--text-primary);
-  border-color: #3a3a4a;
+  border-color: var(--border-color);
   font-weight: 500;
 }
 
-/* Placeholders más legibles */
 .comfort-mode input::placeholder,
 .comfort-mode textarea::placeholder {
-  color: #8892a0;
+  color: #a0aab8;
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .loading-pulse {
+    animation: none;
+  }
 }

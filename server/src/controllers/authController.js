@@ -1,14 +1,28 @@
-import User from '../models/User.js';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { Resend } from 'resend';
-import crypto from 'crypto';
+import User from '../models/User.js';
+
+const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
+
+const serializeUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  lastName: user.lastName || '',
+  email: user.email,
+  phone: user.phone || '',
+  birthDate: user.birthDate || null,
+});
 
 // -------------------------------------------
 // Generar JWT
 // -------------------------------------------
 const generateToken = (id) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('Falta la variable de entorno JWT_SECRET');
+  }
   return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE,
+    expiresIn: process.env.JWT_EXPIRE || '7d',
   });
 };
 
@@ -18,29 +32,32 @@ const generateToken = (id) => {
 // -------------------------------------------
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
+    const name = String(req.body?.name || '').trim();
+    const email = normalizeEmail(req.body?.email);
+    const password = req.body?.password;
 
-    // Verificar si el usuario ya existe
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nombre, email y contraseña son obligatorios',
+      });
+    }
+
     const userExists = await User.findOne({ email });
     if (userExists) {
-      return res.status(400).json({ success: false, message: 'El email ya está registrado' });
+      return res.status(400).json({
+        success: false,
+        message: 'El email ya está registrado',
+      });
     }
 
     const user = await User.create({ name, email, password });
-
     const token = generateToken(user._id);
 
     res.status(201).json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        lastName: user.lastName || '',
-        email: user.email,
-        phone: user.phone || '',
-        birthDate: user.birthDate || null,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     next(error);
@@ -53,20 +70,30 @@ export const register = async (req, res, next) => {
 // -------------------------------------------
 export const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = normalizeEmail(req.body?.email);
+    const password = req.body?.password;
 
     if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Email y contraseña son obligatorios' });
+      return res.status(400).json({
+        success: false,
+        message: 'Email y contraseña son obligatorios',
+      });
     }
 
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
-      return res.status(401).json({ success: false, message: 'Credenciales inválidas' });
+      return res.status(401).json({
+        success: false,
+        message: 'Credenciales inválidas',
+      });
     }
 
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Credenciales inválidas' });
+      return res.status(401).json({
+        success: false,
+        message: 'Credenciales inválidas',
+      });
     }
 
     const token = generateToken(user._id);
@@ -74,14 +101,7 @@ export const login = async (req, res, next) => {
     res.status(200).json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        lastName: user.lastName || '',
-        email: user.email,
-        phone: user.phone || '',
-        birthDate: user.birthDate || null,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     next(error);
@@ -94,20 +114,18 @@ export const login = async (req, res, next) => {
 // -------------------------------------------
 export const getMe = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id);
+    const userId = req.user?._id || req.user?.id;
+    const user = await User.findById(userId);
     if (!user) {
-      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado',
+      });
     }
+
     res.status(200).json({
       success: true,
-      user: {
-        id: user._id,
-        name: user.name,
-        lastName: user.lastName || '',
-        email: user.email,
-        phone: user.phone || '',
-        birthDate: user.birthDate || null,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     next(error);
@@ -120,30 +138,26 @@ export const getMe = async (req, res, next) => {
 // -------------------------------------------
 export const updateProfile = async (req, res, next) => {
   try {
-    const { lastName, phone, birthDate } = req.body;
+    const { lastName, phone, birthDate } = req.body || {};
+    const userId = req.user?._id || req.user?.id;
 
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(userId);
     if (!user) {
-      return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado',
+      });
     }
 
-    // Actualizar solo los campos permitidos
-    if (lastName !== undefined) user.lastName = lastName;
-    if (phone !== undefined) user.phone = phone;
-    if (birthDate !== undefined) user.birthDate = birthDate;
+    if (lastName !== undefined) user.lastName = String(lastName).trim();
+    if (phone !== undefined) user.phone = String(phone).trim();
+    if (birthDate !== undefined) user.birthDate = birthDate || null;
 
     await user.save();
 
     res.status(200).json({
       success: true,
-      user: {
-        id: user._id,
-        name: user.name,
-        lastName: user.lastName || '',
-        email: user.email,
-        phone: user.phone || '',
-        birthDate: user.birthDate || null,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     next(error);
@@ -155,33 +169,50 @@ export const updateProfile = async (req, res, next) => {
 // @route   POST /api/auth/forgot-password
 // -------------------------------------------
 export const forgotPassword = async (req, res, next) => {
+  const email = normalizeEmail(req.body?.email);
+
   try {
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const { email } = req.body;
+    if (!process.env.RESEND_API_KEY) {
+      throw new Error('Falta la variable de entorno RESEND_API_KEY');
+    }
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'El email es obligatorio',
+      });
+    }
 
     const user = await User.findOne({ email });
     if (!user) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'No existe usuario con ese email' });
+      return res.status(404).json({
+        success: false,
+        message: 'No existe usuario con ese email',
+      });
     }
 
     const resetToken = user.getResetPasswordToken();
     await user.save({ validateBeforeSave: false });
 
-    const resetUrl = `${
-      process.env.FRONTEND_URL || 'http://localhost:5173'
-    }/reset-password/${resetToken}`;
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(
+      /\/+$/,
+      ''
+    );
+    const resetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
     const message = `
       <h1>Restablecer contraseña</h1>
       <p>Haz clic en el siguiente enlace para cambiar tu contraseña (válido por 10 minutos):</p>
-      <a href="${resetUrl}" target="_blank">${resetUrl}</a>
+      <a href="${resetUrl}" target="_blank" rel="noopener noreferrer">${resetUrl}</a>
       <p>Si no solicitaste esto, ignora este correo.</p>
     `;
 
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const fromAddress =
+      process.env.RESEND_FROM_EMAIL || 'DriverControl <onboarding@resend.dev>';
+
     const { error } = await resend.emails.send({
-      from: 'DriverControl <onboarding@resend.dev>',
+      from: fromAddress,
       to: [user.email],
       subject: 'Restablecer contraseña',
       html: message,
@@ -206,11 +237,13 @@ export const forgotPassword = async (req, res, next) => {
     });
   } catch (error) {
     try {
-      const user = await User.findOne({ email: req.body.email });
-      if (user) {
-        user.resetPasswordToken = undefined;
-        user.resetPasswordExpire = undefined;
-        await user.save({ validateBeforeSave: false });
+      if (email) {
+        const user = await User.findOne({ email });
+        if (user) {
+          user.resetPasswordToken = undefined;
+          user.resetPasswordExpire = undefined;
+          await user.save({ validateBeforeSave: false });
+        }
       }
     } catch (cleanupError) {
       console.error('[forgotPassword] cleanup error:', cleanupError);
@@ -218,13 +251,22 @@ export const forgotPassword = async (req, res, next) => {
     next(error);
   }
 };
+
 // -------------------------------------------
 // @desc    Resetear contraseña
 // @route   PUT /api/auth/reset-password/:token
 // -------------------------------------------
 export const resetPassword = async (req, res, next) => {
   try {
-    const resetToken = req.params.token;
+    const newPassword = req.body?.password;
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'La contraseña debe tener al menos 6 caracteres',
+      });
+    }
+
+    const resetToken = String(req.params.token || '');
     const hashedToken = crypto
       .createHash('sha256')
       .update(resetToken)
@@ -236,10 +278,13 @@ export const resetPassword = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(400).json({ success: false, message: 'Token inválido o expirado' });
+      return res.status(400).json({
+        success: false,
+        message: 'Token inválido o expirado',
+      });
     }
 
-    user.password = req.body.password;
+    user.password = newPassword;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpire = undefined;
     await user.save();
@@ -250,11 +295,7 @@ export const resetPassword = async (req, res, next) => {
       success: true,
       message: 'Contraseña actualizada correctamente',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-      },
+      user: serializeUser(user),
     });
   } catch (error) {
     next(error);

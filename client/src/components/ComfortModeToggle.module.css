@@ -37,8 +37,12 @@
   padding: 0.45rem;
 }
 
+.label {
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
-  .btn span {
+  .btn:not(.inMobileMenu) .label {
     display: none;
   }
 }

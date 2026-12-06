@@ -13,6 +13,7 @@ import {
   ResponsiveContainer,
   PieChart,
   Pie,
+  Cell,
   Legend,
 } from 'recharts';
 import {
@@ -83,23 +84,25 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { vehicle, loading: loadingVehicle } = useActiveVehicle();
 
+  const periodFilter = useMemo(() => ({ periodo }), [periodo]);
+
   const {
     trips,
     loading: loadingTrips,
     error: tripsError,
-  } = useTrips({ periodo });
+  } = useTrips(periodFilter);
 
   const {
     stats: serverStats,
     loading: loadingStats,
     error: statsError,
-  } = useTripStats({ periodo });
+  } = useTripStats(periodFilter);
 
   const {
     distribution,
     loading: loadingExpenses,
     error: expensesError,
-  } = useExpenses({ periodo });
+  } = useExpenses(periodFilter);
 
   const {
     total: totalGastos,
@@ -107,7 +110,7 @@ export default function Dashboard() {
     maintenance: totalMaintenance,
     loading: loadingTotal,
     error: totalError,
-  } = useExpensesTotal({ periodo });
+  } = useExpensesTotal(periodFilter);
 
   const datosViajes = useMemo(
     () => (Array.isArray(trips) ? trips : []),
@@ -159,13 +162,18 @@ export default function Dashboard() {
     loadingTrips || loadingExpenses || loadingTotal || loadingStats;
   const error = tripsError || expensesError || totalError || statsError;
 
-  const isInitialLoad = loading && !serverStats && datosViajes.length === 0;
+  const hasAnyData =
+    datosViajes.length > 0 ||
+    pieData.length > 0 ||
+    stats.totalIngresos > 0 ||
+    stats.viajes > 0 ||
+    totalGastos > 0;
 
-  if (isInitialLoad) {
+  if (loading && !hasAnyData) {
     return <FullScreenState message="Cargando información del dashboard…" />;
   }
 
-  if (error) {
+  if (error && !hasAnyData) {
     return (
       <FullScreenState
         variant="error"
@@ -228,6 +236,13 @@ export default function Dashboard() {
         {loading && (
           <div className={styles.refetchBar} role="status" aria-live="polite">
             Actualizando…
+          </div>
+        )}
+
+        {error && (
+          <div className={styles.errorState} role="alert" aria-live="assertive">
+            <p>Algunos datos no pudieron actualizarse.</p>
+            <small>{toMessage(error)}</small>
           </div>
         )}
 
@@ -376,7 +391,11 @@ export default function Dashboard() {
                       innerRadius={50}
                       outerRadius={80}
                       paddingAngle={3}
-                    />
+                    >
+                      {pieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.fill} />
+                      ))}
+                    </Pie>
                     <Tooltip
                       formatter={(value) => formatCurrency(value)}
                       contentStyle={{

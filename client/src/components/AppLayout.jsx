@@ -1,5 +1,5 @@
 // src/components/AppLayout.jsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -38,7 +38,32 @@ export function AppLayout() {
 
   const closeMenu = () => setMenuOpen(false);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleResize = () => {
+      if (window.innerWidth > 900) {
+        setMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [menuOpen]);
+
   const handleLogout = async () => {
+    closeMenu();
     try {
       await logout?.();
     } finally {
@@ -57,10 +82,10 @@ export function AppLayout() {
             aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={menuOpen}
           >
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
 
-          <NavLink to="/dashboard" className={styles.logo}>
+          <NavLink to="/dashboard" className={styles.logo} onClick={closeMenu}>
             <img src={logoImg} alt="Driver Control Pro" height={32} />
           </NavLink>
 
@@ -83,10 +108,13 @@ export function AppLayout() {
           </nav>
 
           <div className={styles.userArea}>
-            <ComfortModeToggle />
+            <div className={styles.desktopComfort}>
+              <ComfortModeToggle />
+            </div>
 
             <NavLink
               to="/profile"
+              onClick={closeMenu}
               className={({ isActive }) =>
                 `${styles.userBtn} ${isActive ? styles.userBtnActive : ''}`
               }
@@ -101,6 +129,7 @@ export function AppLayout() {
               className={styles.logoutBtn}
               onClick={handleLogout}
               title="Cerrar sesión"
+              aria-label="Cerrar sesión"
             >
               <LogOut size={16} aria-hidden="true" />
             </button>
@@ -108,7 +137,7 @@ export function AppLayout() {
         </div>
 
         {menuOpen && (
-          <nav className={styles.navMobile} aria-label="Navegación principal">
+          <nav className={styles.navMobile} aria-label="Navegación móvil">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               return (
@@ -141,7 +170,6 @@ export function AppLayout() {
               <span>Mi perfil</span>
             </NavLink>
 
-            {/* ✅ Modo lectura cómoda: va una sola vez, después del último link */}
             <div className={styles.comfortWrapper}>
               <ComfortModeToggle />
             </div>

@@ -54,34 +54,60 @@ const dateFmt = new Intl.DateTimeFormat('es-AR', {
   year: 'numeric',
 });
 
-export const formatDate = (value) => {
-  if (!value) return '—';
+const parseDateSafe = (value) => {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : new Date(value.getTime());
+  }
+  if (typeof value === 'string') {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+    if (match) {
+      const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+  }
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : dateFmt.format(d);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+export const formatDate = (value) => {
+  const d = parseDateSafe(value);
+  return d ? dateFmt.format(d) : '—';
 };
 
 export const calculateExpiresAt = (issueDate, periodicity) => {
-  if (!issueDate || !periodicity) return null;
   const months = PERIOD_TO_MONTHS[periodicity];
   if (!months) return null;
-  const d = new Date(issueDate);
-  if (Number.isNaN(d.getTime())) return null;
+  const d = parseDateSafe(issueDate);
+  if (!d) return null;
+
+  const targetDay = d.getDate();
+  d.setDate(1);
   d.setMonth(d.getMonth() + months);
+  const maxDayInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(targetDay, maxDayInMonth));
   return d;
 };
 
 export const daysUntil = (expiresAt) => {
-  if (!expiresAt) return null;
-  const ms = new Date(expiresAt).getTime() - Date.now();
+  const target = parseDateSafe(expiresAt);
+  if (!target) return null;
+  const ms = target.getTime() - Date.now();
   return Math.ceil(ms / (1000 * 60 * 60 * 24));
 };
 
 export const relativeExpiration = (days) => {
-  if (days === null || days === undefined) return '';
-  if (days < 0) return `Vencido hace ${Math.abs(days)} día${Math.abs(days) === 1 ? '' : 's'}`;
-  if (days === 0) return 'Vence hoy';
-  if (days === 1) return 'Vence mañana';
-  return `Vence en ${days} días`;
+  if (days === null || days === undefined || !Number.isFinite(Number(days))) {
+    return '';
+  }
+  const d = Number(days);
+  if (d < 0) {
+    const abs = Math.abs(d);
+    return `Vencido hace ${abs} día${abs === 1 ? '' : 's'}`;
+  }
+  if (d === 0) return 'Vence hoy';
+  if (d === 1) return 'Vence mañana';
+  return `Vence en ${d} días`;
 };
 
 export const statusColor = (status) => {

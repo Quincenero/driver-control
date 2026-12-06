@@ -92,6 +92,7 @@
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--text-primary, #f0f0f0);
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -148,11 +149,13 @@
 .breakdownCount {
   color: var(--text-muted, #a0a0b0);
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .breakdownValue {
   font-weight: 600;
   color: var(--accent-green, #4ade80);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -168,6 +171,12 @@
   background: var(--accent-green, #4ade80);
   border-radius: 999px;
   transition: width 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breakdownFill {
+    transition: none;
+  }
 }
 
 @media (max-width: 480px) {

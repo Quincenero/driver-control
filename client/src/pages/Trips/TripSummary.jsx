@@ -9,6 +9,12 @@ const currencyFmt = new Intl.NumberFormat('es-AR', {
   minimumFractionDigits: 2,
 });
 
+const longDateFmt = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+});
+
 const formatCurrency = (v) => currencyFmt.format(Number(v) || 0);
 
 const PERIODO_LABELS = {
@@ -19,14 +25,13 @@ const PERIODO_LABELS = {
 };
 
 const formatFechaLarga = (iso) => {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-').map(Number);
+  if (!iso || typeof iso !== 'string') return '';
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '';
+  const [y, m, d] = parts;
   const date = new Date(y, m - 1, d);
-  return new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  }).format(date);
+  if (Number.isNaN(date.getTime())) return '';
+  return longDateFmt.format(date);
 };
 
 export default function TripSummary({ trips, filtros }) {
@@ -36,7 +41,6 @@ export default function TripSummary({ trips, filtros }) {
     const count = list.length;
     const average = count > 0 ? total / count : 0;
 
-    // Desglose por plataforma
     const porPlataforma = {};
     for (const t of list) {
       const p = t?.plataforma || 'Sin especificar';
@@ -45,7 +49,6 @@ export default function TripSummary({ trips, filtros }) {
       porPlataforma[p].total += Number(t?.monto) || 0;
     }
 
-    // Ordenar por total descendente
     const breakdown = Object.entries(porPlataforma)
       .map(([name, data]) => ({ name, ...data }))
       .sort((a, b) => b.total - a.total);
@@ -53,9 +56,10 @@ export default function TripSummary({ trips, filtros }) {
     return { total, count, average, breakdown };
   }, [trips]);
 
-  // Descripción del filtro activo
   const descripcion = useMemo(() => {
-    if (filtros?.fecha) return formatFechaLarga(filtros.fecha);
+    if (filtros?.fecha) {
+      return formatFechaLarga(filtros.fecha) || filtros.fecha;
+    }
     return PERIODO_LABELS[filtros?.periodo] ?? 'Hoy';
   }, [filtros]);
 

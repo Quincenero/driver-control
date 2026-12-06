@@ -6,37 +6,38 @@
   /* --- Colores base (modo oscuro) --- */
   --bg-primary: #0a0a0f;
   --bg-secondary: #14141d;
-  --bg-hover: rgba(255, 255, 255, 0.04);
-  --bg-active: rgba(255, 255, 255, 0.08);
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-active: rgba(255, 255, 255, 0.09);
 
   /* --- Texto --- */
-  --text-primary: #e8edf2;
-  --text-secondary: #c8d0d8;
-  --text-muted: #8892a0;
+  --text-primary: #eef2f6;
+  --text-secondary: #cfd7e0;
+  --text-muted: #9aa4b2;
 
   /* --- Bordes --- */
-  --border-color: #2a2a3a;
-  --border-hover: #3a3a5a;
+  --border-color: #2c2c3e;
+  --border-hover: #424264;
 
   /* --- Acentos --- */
   --accent-green: #4ade80;
-  --accent-green-hover: #34d399;
+  --accent-green-hover: #22c55e;
   --accent-blue: #60a5fa;
   --accent-red: #f87171;
   --accent-yellow: #fbbf24;
   --accent-purple: #a855f7;
+  --accent-cyan: #22d3ee;
 
   /* --- Degradados --- */
   --gradient-logo: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
   --gradient-energy: linear-gradient(90deg, #34d399, var(--accent-green));
 
   /* --- Badges --- */
-  --badge-bg: rgba(96, 165, 250, 0.15);
-  --badge-border: rgba(96, 165, 250, 0.2);
+  --badge-bg: rgba(96, 165, 250, 0.16);
+  --badge-border: rgba(96, 165, 250, 0.28);
 
   /* --- Tip del día --- */
-  --tip-bg: linear-gradient(135deg, rgba(74, 222, 128, 0.08), rgba(96, 165, 250, 0.05));
-  --tip-border: rgba(74, 222, 128, 0.15);
+  --tip-bg: linear-gradient(135deg, rgba(74, 222, 128, 0.09), rgba(96, 165, 250, 0.06));
+  --tip-border: rgba(74, 222, 128, 0.22);
 
   /* --- Espaciado --- */
   --spacing-xs: 0.25rem;
@@ -52,7 +53,7 @@
   --radius-full: 9999px;
 
   /* --- Tipografía --- */
-  --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* --- Layout --- */
   --max-width: 1280px;

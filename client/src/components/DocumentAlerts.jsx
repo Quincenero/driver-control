@@ -20,18 +20,36 @@ import {
 } from '../utils/documents';
 import styles from './DocumentAlerts.module.css';
 
+const isSafeUrl = (url) => {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
 export function DocumentAlerts({ maxVisible = 3 }) {
   const { alerts, loading } = useDocumentAlerts();
   const acknowledge = useAcknowledgeDocument();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
+  const [pendingId, setPendingId] = useState(null);
 
-  // Si está cargando, no existe, o no hay alertas → no renderizamos nada.
-  // Esto evita el "flash" de un banner vacío al cargar.
   if (loading || !alerts || alerts.length === 0) return null;
 
   const visible = expanded ? alerts : alerts.slice(0, maxVisible);
   const hidden = alerts.length - visible.length;
+
+  const handleAcknowledge = (id) => {
+    setPendingId(id);
+    acknowledge.mutate(id, {
+      onSettled: () => {
+        setPendingId((current) => (current === id ? null : current));
+      },
+    });
+  };
 
   return (
     <section
@@ -65,7 +83,8 @@ export function DocumentAlerts({ maxVisible = 3 }) {
         {visible.map((doc) => {
           const Icon = DOCUMENT_ICONS[doc.type] ?? AlertTriangle;
           const days = daysUntil(doc.expiresAt);
-          const color = statusColor(doc.status);
+          const color = statusColor(doc.status) ?? 'var(--accent-yellow, #fbbf24)';
+          const isRowPending = pendingId === doc._id;
 
           const vehicleLabel = doc.vehicle
             ? `${doc.vehicle.brand ?? ''} ${doc.vehicle.model ?? ''}`.trim() ||
@@ -104,7 +123,7 @@ export function DocumentAlerts({ maxVisible = 3 }) {
               </div>
 
               <div className={styles.itemActions}>
-                {doc.renewalUrl && (
+                {isSafeUrl(doc.renewalUrl) && (
                   <a
                     href={doc.renewalUrl}
                     target="_blank"
@@ -121,12 +140,14 @@ export function DocumentAlerts({ maxVisible = 3 }) {
                   <button
                     type="button"
                     className={styles.actionBtn}
-                    onClick={() => acknowledge.mutate(doc._id)}
-                    disabled={acknowledge.isPending}
+                    onClick={() => handleAcknowledge(doc._id)}
+                    disabled={isRowPending}
                     title="Marcar como vista"
                   >
                     <Check size={14} aria-hidden="true" />
-                    <span className={styles.actionLabel}>Visto</span>
+                    <span className={styles.actionLabel}>
+                      {isRowPending ? 'Guardando…' : 'Visto'}
+                    </span>
                   </button>
                 )}
               </div>

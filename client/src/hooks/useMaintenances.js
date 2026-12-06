@@ -1,79 +1,62 @@
 // hooks/useMaintenances.js
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo } from 'react';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import api from '../api/axiosConfig';
+import { messageFor } from './queryHelpers';
 
 const EMPTY = [];
 
-export function useMaintenances(filtros = { periodo: 'hoy' }) {
-  const [tick, setTick] = useState(0);
-  const filtrosKey = JSON.stringify(filtros);
-  const queryKey = `${filtrosKey}:${tick}`;
+export function useMaintenances(filtros) {
+  const normalizedFiltros = useMemo(
+    () => ({
+      ...(filtros ?? {}),
+      periodo: filtros?.periodo || 'hoy',
+    }),
+    [filtros]
+  );
 
-  const [state, setState] = useState({
-    key: null,
-    maintenances: EMPTY,
-    error: '',
+  const query = useQuery({
+    queryKey: ['maintenance', normalizedFiltros],
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/maintenance', {
+        params: normalizedFiltros,
+        signal,
+      });
+      return Array.isArray(res.data?.maintenances) ? res.data.maintenances : EMPTY;
+    },
+    placeholderData: keepPreviousData,
   });
 
-  const loading = state.key !== queryKey;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let canceled = false;
-
-    (async () => {
-      try {
-        const res = await api.get('/maintenance', {
-          params: filtros,
-          signal: controller.signal,
-        });
-        if (canceled) return;
-        setState({
-          key: queryKey,
-          maintenances: Array.isArray(res.data?.maintenances) ? res.data.maintenances : EMPTY,
-          error: '',
-        });
-      } catch (err) {
-        if (canceled || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
-        const status = err.response?.status;
-        const message =
-          status === 401 ? 'Sesión expirada' : err.response?.data?.message || 'Error al cargar mantenimientos';
-        setState({ key: queryKey, maintenances: EMPTY, error: message });
-      }
-    })();
-
-    return () => { canceled = true; controller.abort(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryKey]);
-
-  const refetch = useCallback(() => setTick((t) => t + 1), []);
-  return { maintenances: state.maintenances, loading, error: state.error, refetch };
+  return {
+    maintenances: Array.isArray(query.data) ? query.data : EMPTY,
+    loading: query.isLoading,
+    error: query.error
+      ? messageFor(query.error, 'Error al cargar mantenimientos')
+      : '',
+    refetch: query.refetch,
+  };
 }
 
-export function useMaintenanceSummary(periodo = 'hoy') {
-  const [tick, setTick] = useState(0);
-  const queryKey = `${periodo}:${tick}`;
-  const [state, setState] = useState({ key: null, summary: EMPTY, error: '' });
-  const loading = state.key !== queryKey;
+export function useMaintenanceSummary(periodo) {
+  const effectivePeriodo = periodo || 'hoy';
+  const queryParams = useMemo(() => ({ periodo: effectivePeriodo }), [effectivePeriodo]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let canceled = false;
+  const query = useQuery({
+    queryKey: ['maintenance-summary', queryParams],
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/maintenance/summary', {
+        params: queryParams,
+        signal,
+      });
+      return Array.isArray(res.data?.summary) ? res.data.summary : EMPTY;
+    },
+    placeholderData: keepPreviousData,
+  });
 
-    (async () => {
-      try {
-        const res = await api.get('/maintenance/summary', { params: { periodo }, signal: controller.signal });
-        if (canceled) return;
-        setState({ key: queryKey, summary: Array.isArray(res.data?.summary) ? res.data.summary : EMPTY, error: '' });
-      } catch (err) {
-        if (canceled || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
-        setState({ key: queryKey, summary: EMPTY, error: err.response?.data?.message || 'Error al cargar resumen' });
-      }
-    })();
-
-    return () => { canceled = true; controller.abort(); };
-  }, [periodo, queryKey]);
-
-  const refetch = useCallback(() => setTick((t) => t + 1), []);
-  return { summary: state.summary, loading, error: state.error, refetch };
+  return {
+    summary: Array.isArray(query.data) ? query.data : EMPTY,
+    loading: query.isLoading,
+    error: query.error ? messageFor(query.error, 'Error al cargar resumen') : '',
+    refetch: query.refetch,
+  };
 }

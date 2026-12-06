@@ -1,25 +1,26 @@
 // utils/validators.js
-export const validateRegister = (req, res, next) => {
-  const { name, email, password } = req.body;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // Validar campos obligatorios
-  if (!name || !email || !password) {
+export const validateRegister = (req, res, next) => {
+  const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const rawEmail =
+    typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (!rawName || !rawEmail || !password) {
     return res.status(400).json({
       success: false,
       message: 'Todos los campos son obligatorios',
     });
   }
 
-  // Validar formato de email
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
+  if (!EMAIL_REGEX.test(rawEmail)) {
     return res.status(400).json({
       success: false,
       message: 'Formato de email inválido',
     });
   }
 
-  // Validar longitud de contraseña
   if (password.length < 6) {
     return res.status(400).json({
       success: false,
@@ -27,18 +28,30 @@ export const validateRegister = (req, res, next) => {
     });
   }
 
+  req.body.name = rawName;
+  req.body.email = rawEmail;
   next();
 };
 
 export const validateLogin = (req, res, next) => {
-  const { email, password } = req.body;
+  const rawEmail =
+    typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-  if (!email || !password) {
+  if (!rawEmail || !password) {
     return res.status(400).json({
       success: false,
       message: 'Email y contraseña son obligatorios',
     });
   }
 
+  if (!EMAIL_REGEX.test(rawEmail)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Formato de email inválido',
+    });
+  }
+
+  req.body.email = rawEmail;
   next();
 };

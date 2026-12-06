@@ -2,18 +2,35 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
 export const protect = async (req, res, next) => {
-  const authorization = req.headers.authorization || '';
-  const [scheme, token] = authorization.split(' ');
+  if (!process.env.JWT_SECRET) {
+    console.error('[protect] Falta la variable de entorno JWT_SECRET');
+    return res.status(500).json({
+      success: false,
+      message: 'Error de configuración del servidor',
+    });
+  }
 
-  if (scheme !== 'Bearer' || !token) {
+  const authorization = String(req.headers.authorization || '').trim();
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+
+  if (!match) {
     return res.status(401).json({
       success: false,
       message: 'No autorizado: token no proporcionado',
     });
   }
 
+  const token = match[1];
+
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    if (!decoded?.id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Token inválido',
+      });
+    }
 
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
@@ -27,7 +44,7 @@ export const protect = async (req, res, next) => {
     next();
   } catch (error) {
     const msg =
-      error.name === 'TokenExpiredError'
+      error?.name === 'TokenExpiredError'
         ? 'Token expirado'
         : 'Token inválido';
     return res.status(401).json({ success: false, message: msg });

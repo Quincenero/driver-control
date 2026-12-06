@@ -27,11 +27,14 @@ const ProtectedRoute = ({ children }) => {
   if (loading) {
     return (
       <div
+        role="status"
+        aria-live="polite"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          minHeight: '100vh',
+          minHeight: '100dvh',
+          background: 'var(--bg-primary)',
           color: 'var(--text-primary)',
         }}
       >
@@ -78,7 +81,7 @@ function App() {
           </Route>
 
           {/* Redirección por defecto */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

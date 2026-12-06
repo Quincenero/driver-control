@@ -2,19 +2,20 @@
 import axios from 'axios';
 import { tokenStore } from './tokenStore';
 
-const baseURL =
+const rawBaseURL =
   import.meta.env.VITE_API_URL ??
   (import.meta.env.DEV ? 'http://localhost:4000/api' : undefined);
 
-if (!baseURL) {
+if (!rawBaseURL) {
   throw new Error('VITE_API_URL no configurada');
 }
+
+const baseURL = rawBaseURL.replace(/\/+$/, '');
 
 const api = axios.create({
   baseURL,
   timeout: 45000,
   headers: { Accept: 'application/json' },
-  
 });
 
 // --- Request: inyecta token ---
@@ -29,6 +30,7 @@ api.interceptors.request.use((config) => {
 
 // --- Response: maneja 401 sin duplicar ---
 let isHandling401 = false;
+let reset401Timer = null;
 
 api.interceptors.response.use(
   (response) => response,
@@ -38,12 +40,19 @@ api.interceptors.response.use(
     if (status === 401 && !isHandling401) {
       isHandling401 = true;
       tokenStore.clear();
+
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('auth:expired'));
       }
-      setTimeout(() => {
+
+      if (reset401Timer) {
+        clearTimeout(reset401Timer);
+      }
+
+      reset401Timer = setTimeout(() => {
         isHandling401 = false;
-      }, 0);
+        reset401Timer = null;
+      }, 1000);
     }
 
     return Promise.reject(error);

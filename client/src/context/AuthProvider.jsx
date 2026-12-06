@@ -1,28 +1,22 @@
 // src/context/AuthProvider.jsx
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import api from '../api/axiosConfig';
+import { tokenStore } from '../api/tokenStore';
 import { AuthContext } from './AuthContext';
-
-const TOKEN_KEY = 'token';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState(() => tokenStore.get());
+  const [authChecked, setAuthChecked] = useState(() => !tokenStore.get());
 
-  // ✅ Lazy initializer: si NO hay token, ya está "verificado" (no hay nada que chequear).
-  // Si hay token, todavía no lo verificamos → false.
-  const [authChecked, setAuthChecked] = useState(
-    () => !localStorage.getItem(TOKEN_KEY)
-  );
-
-  // ✅ loading es DERIVADO, no un estado que se setea desde un effect.
-  const loading = token ? !authChecked : false;
+  const hasFetchedMeRef = useRef(false);
+  const loading = Boolean(token) && !authChecked;
 
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
+    tokenStore.clear();
     setToken(null);
     setUser(null);
-    setAuthChecked(true); // no hay token → ya está "verificado"
+    setAuthChecked(true);
   }, []);
 
   // Escuchar expiración disparada por el interceptor de axios
@@ -32,9 +26,10 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('auth:expired', handler);
   }, [logout]);
 
-  // Cargar perfil SOLO al montar si hay token
+  // Cargar perfil solo al montar si existe un token previo
   useEffect(() => {
-    if (!token) return; // ya está checked por el initializer
+    if (!token || hasFetchedMeRef.current) return;
+    hasFetchedMeRef.current = true;
 
     const controller = new AbortController();
     let canceled = false;
@@ -42,14 +37,23 @@ export const AuthProvider = ({ children }) => {
     (async () => {
       try {
         const res = await api.get('/auth/me', { signal: controller.signal });
-        if (!canceled) setUser(res.data.user);
+        if (!canceled) {
+          setUser(res.data.user);
+        }
       } catch (err) {
-        if (canceled || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
-        if (import.meta.env.DEV) console.error('Error al cargar usuario:', err);
-        if (!canceled) logout();
+        if (canceled || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') {
+          return;
+        }
+        if (import.meta.env.DEV) {
+          console.error('Error al cargar usuario:', err);
+        }
+        if (!canceled) {
+          logout();
+        }
       } finally {
-        // ✅ setState DESPUÉS del await → la regla no se queja
-        if (!canceled) setAuthChecked(true);
+        if (!canceled) {
+          setAuthChecked(true);
+        }
       }
     })();
 
@@ -57,28 +61,26 @@ export const AuthProvider = ({ children }) => {
       canceled = true;
       controller.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // solo al montar
+  }, [token, logout]);
 
-  const login = useCallback(async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
-    const { token: newToken, user: newUser } = res.data;
-    localStorage.setItem(TOKEN_KEY, newToken);
-    setToken(newToken);
-    setUser(newUser);
-    setAuthChecked(true); // login ya trae el user, no hay que verificar
-    return newUser;
-  }, []);
-
-  const register = useCallback(async (name, email, password) => {
-    const res = await api.post('/auth/register', { name, email, password });
-    const { token: newToken, user: newUser } = res.data;
-    localStorage.setItem(TOKEN_KEY, newToken);
+  const applySession = useCallback((data) => {
+    const { token: newToken, user: newUser } = data;
+    tokenStore.set(newToken);
     setToken(newToken);
     setUser(newUser);
     setAuthChecked(true);
     return newUser;
   }, []);
+
+  const login = useCallback(async (email, password) => {
+    const res = await api.post('/auth/login', { email, password });
+    return applySession(res.data);
+  }, [applySession]);
+
+  const register = useCallback(async (name, email, password) => {
+    const res = await api.post('/auth/register', { name, email, password });
+    return applySession(res.data);
+  }, [applySession]);
 
   const updateProfile = useCallback(async (data) => {
     const res = await api.put('/auth/profile', data);
@@ -93,20 +95,32 @@ export const AuthProvider = ({ children }) => {
 
   const resetPassword = useCallback(async (resetToken, password) => {
     const res = await api.put(`/auth/reset-password/${resetToken}`, { password });
-    const { token: newToken, user: newUser } = res.data;
-    localStorage.setItem(TOKEN_KEY, newToken);
-    setToken(newToken);
-    setUser(newUser);
-    setAuthChecked(true);
-    return newUser;
-  }, []);
+    return applySession(res.data);
+  }, [applySession]);
 
   const value = useMemo(
     () => ({
-      user, loading, token,
-      login, register, logout, updateProfile, forgotPassword, resetPassword,
+      user,
+      loading,
+      token,
+      login,
+      register,
+      logout,
+      updateProfile,
+      forgotPassword,
+      resetPassword,
     }),
-    [user, loading, token, login, register, logout, updateProfile, forgotPassword, resetPassword]
+    [
+      user,
+      loading,
+      token,
+      login,
+      register,
+      logout,
+      updateProfile,
+      forgotPassword,
+      resetPassword,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

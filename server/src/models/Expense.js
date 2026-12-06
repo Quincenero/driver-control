@@ -1,6 +1,14 @@
 // models/Expense.js
 import mongoose from 'mongoose';
 
+const serializeExpense = (_, ret) => {
+  if (ret._id) {
+    ret.id = ret._id.toString();
+    delete ret._id;
+  }
+  return ret;
+};
+
 const expenseSchema = new mongoose.Schema(
   {
     user: {
@@ -42,15 +50,16 @@ const expenseSchema = new mongoose.Schema(
     timestamps: true,
     versionKey: false,
     toJSON: {
-      transform: (_, ret) => {
-        delete ret._id;
-        return ret;
-      },
+      transform: serializeExpense,
+    },
+    toObject: {
+      transform: serializeExpense,
     },
   }
 );
 
 expenseSchema.index({ user: 1, date: -1 });
+expenseSchema.index({ user: 1, category: 1, date: -1 });
 
 const Expense = mongoose.model('Expense', expenseSchema);
 export default Expense;

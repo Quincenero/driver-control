@@ -1,6 +1,14 @@
 // models/Maintenance.js
 import mongoose from 'mongoose';
 
+const serializeMaintenance = (_, ret) => {
+  if (ret._id) {
+    ret.id = ret._id.toString();
+    delete ret._id;
+  }
+  return ret;
+};
+
 const maintenanceSchema = new mongoose.Schema(
   {
     user: {
@@ -48,26 +56,31 @@ const maintenanceSchema = new mongoose.Schema(
     kilometraje: {
       type: Number,
       min: [0, 'El kilometraje no puede ser negativo'],
+      validate: {
+        validator: (v) => v === undefined || v === null || Number.isFinite(v),
+        message: 'Kilometraje inválido',
+      },
     },
     vehiculo: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Vehicle',
-      // opcional, igual que Fuel
+      default: null,
     },
   },
   {
     timestamps: true,
     versionKey: false,
     toJSON: {
-      transform: (_, ret) => {
-        delete ret._v;
-        return ret;
-      },
+      transform: serializeMaintenance,
+    },
+    toObject: {
+      transform: serializeMaintenance,
     },
   }
 );
 
 maintenanceSchema.index({ user: 1, fecha: -1 });
+maintenanceSchema.index({ user: 1, tipo: 1, fecha: -1 });
 
 const Maintenance = mongoose.model('Maintenance', maintenanceSchema);
 export default Maintenance;

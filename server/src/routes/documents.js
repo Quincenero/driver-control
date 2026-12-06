@@ -1,98 +1,235 @@
 // server/src/routes/documents.js
 import express from 'express';
+import mongoose from 'mongoose';
 import Document, { DOCUMENT_TYPES } from '../models/Document.js';
 import { protect } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
 
-// Público: metadata de tipos (podría requerir auth si querés)
+const asyncHandler = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
+
+const isValidObjectId = (id) =>
+  Boolean(id) && mongoose.Types.ObjectId.isValid(String(id));
+
+const ALLOWED_CREATE_FIELDS = [
+  'type',
+  'title',
+  'number',
+  'issuer',
+  'issuedAt',
+  'expiresAt',
+  'vehicle',
+  'notes',
+];
+
+const ALLOWED_UPDATE_FIELDS = [
+  'type',
+  'title',
+  'number',
+  'issuer',
+  'issuedAt',
+  'expiresAt',
+  'vehicle',
+  'notes',
+];
+
+const pickAllowedFields = (source = {}, allowedKeys = []) => {
+  const result = {};
+  for (const key of allowedKeys) {
+    if (source[key] !== undefined) {
+      result[key] = source[key];
+    }
+  }
+  return result;
+};
+
+// Público: metadata de tipos
 router.get('/types', (req, res) => {
   const types = Object.entries(DOCUMENT_TYPES).map(([key, meta]) => ({
     value: key,
     ...meta,
   }));
-  res.json({ types });
+  res.json({ success: true, types });
 });
 
-router.get('/', protect, async (req, res) => {
-  const docs = await Document.find({ owner: req.user._id, isActive: true })
-    .populate('vehicle', 'brand model plate')
-    .sort({ expiresAt: 1 });
-  res.json({ documents: docs });
-});
+router.get(
+  '/',
+  protect,
+  asyncHandler(async (req, res) => {
+    const docs = await Document.find({ owner: req.user._id, isActive: true })
+      .populate('vehicle', 'brand model plate')
+      .sort({ expiresAt: 1 });
+    res.json({ success: true, count: docs.length, documents: docs });
+  })
+);
 
-router.get('/alerts', protect, async (req, res) => {
-  const docs = await Document.findNeedingAttention(req.user._id);
-  res.json({ alerts: docs });
-});
+router.get(
+  '/alerts',
+  protect,
+  asyncHandler(async (req, res) => {
+    const docs = await Document.findNeedingAttention(req.user._id);
+    res.json({ success: true, count: docs.length, alerts: docs });
+  })
+);
 
-router.get('/history', protect, async (req, res) => {
-  const { type, vehicle } = req.query;
-  if (!type) return res.status(400).json({ message: 'type es requerido' });
-  const docs = await Document.findHistory(req.user._id, type, vehicle || null);
-  res.json({ history: docs });
-});
+router.get(
+  '/history',
+  protect,
+  asyncHandler(async (req, res) => {
+    const type = typeof req.query?.type === 'string' ? req.query.type.trim() : '';
+    const vehicle =
+      typeof req.query?.vehicle === 'string' && req.query.vehicle.trim()
+        ? req.query.vehicle.trim()
+        : null;
 
-router.post('/', protect, async (req, res) => {
-  try {
-    const doc = await Document.create({ ...req.body, owner: req.user._id });
-    res.status(201).json({ document: doc });
-  } catch (err) {
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ message: err.message });
+    if (!type) {
+      return res.status(400).json({
+        success: false,
+        message: 'type es requerido',
+      });
     }
-    res.status(500).json({ message: 'Error al crear el documento' });
-  }
-});
 
-router.patch('/:id', protect, async (req, res) => {
-  const doc = await Document.findOneAndUpdate(
-    { _id: req.params.id, owner: req.user._id },
-    { $set: req.body },
-    { new: true, runValidators: true }
-  );
-  if (!doc) return res.status(404).json({ message: 'Documento no encontrado' });
-  res.json({ document: doc });
-});
+    if (vehicle && !isValidObjectId(vehicle)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de vehículo inválido',
+      });
+    }
 
-router.post('/:id/renew', protect, async (req, res) => {
-  try {
+    const docs = await Document.findHistory(req.user._id, type, vehicle);
+    res.json({ success: true, count: docs.length, history: docs });
+  })
+);
+
+router.post(
+  '/',
+  protect,
+  asyncHandler(async (req, res) => {
+    const payload = pickAllowedFields(req.body, ALLOWED_CREATE_FIELDS);
+    const doc = await Document.create({
+      ...payload,
+      owner: req.user._id,
+    });
+    res.status(201).json({ success: true, document: doc });
+  })
+);
+
+router.patch(
+  '/:id',
+  protect,
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de documento inválido',
+      });
+    }
+
+    const updates = pickAllowedFields(req.body, ALLOWED_UPDATE_FIELDS);
+
+    const doc = await Document.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id, isActive: true },
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!doc) {
+      return res.status(404).json({
+        success: false,
+        message: 'Documento no encontrado',
+      });
+    }
+
+    res.json({ success: true, document: doc });
+  })
+);
+
+router.post(
+  '/:id/renew',
+  protect,
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de documento inválido',
+      });
+    }
+
     const doc = await Document.findOne({
       _id: req.params.id,
       owner: req.user._id,
       isActive: true,
     });
-    if (!doc) return res.status(404).json({ message: 'Documento no encontrado' });
 
-    const newDoc = await doc.renew(req.body || {});
-    res.status(201).json({ document: newDoc });
-  } catch (err) {
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ message: err.message });
+    if (!doc) {
+      return res.status(404).json({
+        success: false,
+        message: 'Documento no encontrado',
+      });
     }
-    res.status(500).json({ message: 'Error al renovar el documento' });
-  }
-});
 
-router.post('/:id/acknowledge', protect, async (req, res) => {
-  const doc = await Document.findOne({
-    _id: req.params.id,
-    owner: req.user._id,
-    isActive: true,
-  });
-  if (!doc) return res.status(404).json({ message: 'Documento no encontrado' });
-  await doc.acknowledge();
-  res.json({ document: doc });
-});
+    const renewPayload = pickAllowedFields(req.body || {}, ALLOWED_UPDATE_FIELDS);
+    const newDoc = await doc.renew(renewPayload);
+    res.status(201).json({ success: true, document: newDoc });
+  })
+);
 
-router.delete('/:id', protect, async (req, res) => {
-  const doc = await Document.findOneAndUpdate(
-    { _id: req.params.id, owner: req.user._id },
-    { $set: { isActive: false, archivedAt: new Date() } },
-    { new: true }
-  );
-  if (!doc) return res.status(404).json({ message: 'Documento no encontrado' });
-  res.json({ document: doc });
-});
+router.post(
+  '/:id/acknowledge',
+  protect,
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de documento inválido',
+      });
+    }
+
+    const doc = await Document.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+      isActive: true,
+    });
+
+    if (!doc) {
+      return res.status(404).json({
+        success: false,
+        message: 'Documento no encontrado',
+      });
+    }
+
+    await doc.acknowledge();
+    res.json({ success: true, document: doc });
+  })
+);
+
+router.delete(
+  '/:id',
+  protect,
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de documento inválido',
+      });
+    }
+
+    const doc = await Document.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id, isActive: true },
+      { $set: { isActive: false, archivedAt: new Date() } },
+      { new: true }
+    );
+
+    if (!doc) {
+      return res.status(404).json({
+        success: false,
+        message: 'Documento no encontrado',
+      });
+    }
+
+    res.json({ success: true, document: doc });
+  })
+);
 
 export default router;

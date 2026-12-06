@@ -20,25 +20,6 @@
   margin-bottom: var(--spacing-lg);
 }
 
-.headerLeft {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  min-width: 0;
-}
-
-.headerIcon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--accent-blue, #60a5fa) 15%, transparent);
-  color: var(--accent-blue, #60a5fa);
-  flex-shrink: 0;
-}
-
 .header h1 {
   font-size: 1.5rem;
   font-weight: 700;
@@ -55,19 +36,6 @@
   color: var(--text-muted);
 }
 
-.btnPrimary {
-  background: var(--accent-green);
-  color: var(--bg-primary);
-  border-color: var(--accent-green);
-  padding: 0.55rem 1.1rem;
-  font-weight: 600;
-}
-
-.btnPrimary:hover:not(:disabled) {
-  background: var(--accent-green-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(74, 222, 128, 0.25);
-}
 /* ---------- Filtros ---------- */
 .filters {
   display: flex;
@@ -94,6 +62,11 @@
 .filterBtn:hover {
   color: var(--text-primary);
   border-color: var(--accent-green);
+}
+
+.filterBtn:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
 }
 
 .filterActive {
@@ -222,7 +195,7 @@
   cursor: pointer;
   padding: 0.45rem 0.9rem;
   font-family: inherit;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
   text-decoration: none;
 }
 
@@ -230,10 +203,13 @@
   background: var(--accent-green);
   color: var(--bg-primary);
   border-color: var(--accent-green);
+  font-weight: 600;
 }
 
 .btnPrimary:hover:not(:disabled) {
   background: var(--accent-green-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(74, 222, 128, 0.25);
 }
 
 .btnPrimary:disabled {
@@ -247,8 +223,13 @@
   border-color: var(--border-color);
 }
 
-.btnSecondary:hover {
+.btnSecondary:hover:not(:disabled) {
   background: var(--bg-hover);
+}
+
+.btnSecondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btnGhost {
@@ -290,8 +271,17 @@
   color: var(--text-muted);
 }
 
-.iconBtn:hover {
+.iconBtn:hover:not(:disabled) {
   color: var(--text-primary);
+}
+
+.btnPrimary:focus-visible,
+.btnSecondary:focus-visible,
+.btnGhost:focus-visible,
+.btnDanger:focus-visible,
+.iconBtn:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
 }
 
 /* ---------- Estados ---------- */
@@ -326,6 +316,7 @@
   border-radius: var(--radius-md);
   color: var(--accent-red, #f43f5e);
   font-size: 0.85rem;
+  margin-bottom: var(--spacing-md);
 }
 
 /* ---------- Modal ---------- */
@@ -416,8 +407,16 @@
   border-color: var(--accent-green);
 }
 
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
 .field input:disabled,
-.field select:disabled {
+.field select:disabled,
+.field textarea:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -452,6 +451,21 @@
   justify-content: flex-end;
   gap: var(--spacing-sm);
   margin-top: var(--spacing-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filterBtn,
+  .btnPrimary,
+  .btnSecondary,
+  .btnGhost,
+  .btnDanger,
+  .iconBtn {
+    transition: none;
+  }
+
+  .btnPrimary:hover:not(:disabled) {
+    transform: none;
+  }
 }
 
 @media (max-width: 480px) {

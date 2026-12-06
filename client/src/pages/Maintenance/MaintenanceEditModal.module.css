@@ -66,6 +66,13 @@
   color: var(--accent-red, #f43f5e);
 }
 
+.closeBtn:focus-visible,
+.cancelBtn:focus-visible,
+.saveBtn:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
 .form {
   padding: var(--spacing-lg);
   display: flex;
@@ -93,6 +100,13 @@
   font-weight: 500;
 }
 
+.optional {
+  opacity: 0.65;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
 .input,
 .select {
   width: 100%;
@@ -105,6 +119,7 @@
   font-family: inherit;
   -webkit-appearance: none;
   appearance: none;
+  box-sizing: border-box;
 }
 
 .input:focus,
@@ -113,6 +128,18 @@
   border-color: var(--accent-green);
   background: var(--bg-active);
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.input:disabled,
+.select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .input[type='date'],
@@ -194,6 +221,20 @@
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .modal,
+  .spinner {
+    animation: none;
+  }
+
+  .closeBtn,
+  .cancelBtn,
+  .saveBtn {
+    transition: none;
+  }
 }
 
 @media (max-width: 480px) {

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
 import api from '../../api/axiosConfig';
 import { useFuels } from '../../hooks/useFuels';
+import { messageFor } from '../../hooks/queryHelpers';
 import FuelList from './FuelList';
 import FuelFilters from './FuelFilters';
 import FuelEditModal from './FuelEditModal';
@@ -37,17 +38,21 @@ export default function FuelForm() {
     refetch,
   } = useFuels(filtros);
 
+  const safeFuels = Array.isArray(fuels) ? fuels : [];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
     const totalNum = Number(total);
     if (!Number.isFinite(totalNum) || totalNum <= 0) {
-      setError('Ingresa un total válido mayor a 0');
+      setError('Ingresá un total válido mayor a 0');
       return;
     }
-    if (!lugarCarga.trim()) {
-      setError('Ingresa el lugar de carga');
+
+    const trimmedLugar = lugarCarga.trim();
+    if (!trimmedLugar) {
+      setError('Ingresá el lugar de carga');
       return;
     }
 
@@ -56,7 +61,7 @@ export default function FuelForm() {
       await api.post('/fuel', {
         tipo,
         total: totalNum,
-        lugarCarga: lugarCarga.trim(),
+        lugarCarga: trimmedLugar,
         fecha,
       });
       setTotal('');
@@ -64,8 +69,7 @@ export default function FuelForm() {
       setTipo('GNC');
       refetch();
     } catch (err) {
-      if (err.response?.status === 401) return;
-      setError(err.response?.data?.message || 'Error al registrar combustible');
+      setError(messageFor(err, 'Error al registrar combustible'));
     } finally {
       setLoading(false);
     }
@@ -84,7 +88,7 @@ export default function FuelForm() {
           className={styles.backBtn}
           onClick={() => navigate('/dashboard')}
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} aria-hidden="true" />
           Volver
         </button>
         <h2 className={styles.formTitle}>
@@ -95,7 +99,9 @@ export default function FuelForm() {
       <form className={styles.formCard} onSubmit={handleSubmit}>
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="fecha">Fecha</label>
+            <label className={styles.formLabel} htmlFor="fecha">
+              Fecha
+            </label>
             <input
               id="fecha"
               type="date"
@@ -103,28 +109,34 @@ export default function FuelForm() {
               value={fecha}
               max={localToday()}
               onChange={(e) => setFecha(e.target.value)}
+              disabled={loading}
               required
             />
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.formLabel} htmlFor="tipo">Tipo</label>
+            <label className={styles.formLabel} htmlFor="tipo">
+              Tipo
+            </label>
             <select
               id="tipo"
               className={styles.formSelect}
               value={tipo}
               onChange={(e) => setTipo(e.target.value)}
+              disabled={loading}
             >
               <option value="GNC">GNC</option>
               <option value="Nafta">Nafta</option>
-              <option value="Diesel">Diesel</option>              
+              <option value="Diesel">Diesel</option>
               <option value="Eléctrico">Eléctrico</option>
             </select>
           </div>
         </div>
 
         <div className={styles.formGroup}>
-          <label className={styles.formLabel} htmlFor="total">Total pagado</label>
+          <label className={styles.formLabel} htmlFor="total">
+            Total pagado
+          </label>
           <input
             id="total"
             type="number"
@@ -135,12 +147,15 @@ export default function FuelForm() {
             step="0.01"
             inputMode="decimal"
             placeholder="0.00"
+            disabled={loading}
             required
           />
         </div>
 
         <div className={styles.formGroup}>
-          <label className={styles.formLabel} htmlFor="lugarCarga">Lugar de carga</label>
+          <label className={styles.formLabel} htmlFor="lugarCarga">
+            Lugar de carga
+          </label>
           <input
             id="lugarCarga"
             type="text"
@@ -149,14 +164,15 @@ export default function FuelForm() {
             onChange={(e) => setLugarCarga(e.target.value)}
             placeholder="Ej: YPF Av. Corrientes"
             maxLength={120}
+            disabled={loading}
             required
           />
         </div>
 
         {error && (
-          <div className={styles.formError} role="alert">
-            <AlertCircle size={16} />
-            {error}
+          <div className={styles.formError} role="alert" aria-live="assertive">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -164,12 +180,12 @@ export default function FuelForm() {
           <button type="submit" className={styles.submitBtn} disabled={loading}>
             {loading ? (
               <>
-                <span className={styles.spinner} />
+                <span className={styles.spinner} aria-hidden="true" />
                 Guardando…
               </>
             ) : (
               <>
-                <Save size={16} />
+                <Save size={16} aria-hidden="true" />
                 Guardar Combustible
               </>
             )}
@@ -177,13 +193,12 @@ export default function FuelForm() {
         </div>
       </form>
 
-      {/* ================ HISTORIAL ================ */}
-      <section className={styles.listSection}>
+      <section className={styles.listSection} aria-label="Historial de combustible">
         <header className={styles.listHeader}>
           <h3 className={styles.listTitle}>
             Historial
-            {fuels.length > 0 && (
-              <span className={styles.listCount}> · {fuels.length}</span>
+            {safeFuels.length > 0 && (
+              <span className={styles.listCount}> · {safeFuels.length}</span>
             )}
           </h3>
         </header>
@@ -195,7 +210,7 @@ export default function FuelForm() {
         />
 
         <FuelList
-          fuels={fuels}
+          fuels={safeFuels}
           loading={loadingList}
           error={listError}
           onEdit={setFuelEditando}
@@ -203,7 +218,6 @@ export default function FuelForm() {
         />
       </section>
 
-      {/* ================ MODAL DE EDICIÓN ================ */}
       {fuelEditando && (
         <FuelEditModal
           key={fuelEditando._id || fuelEditando.id}

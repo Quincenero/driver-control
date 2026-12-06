@@ -19,7 +19,7 @@ export function ActiveVehicleCard({ compact = false }) {
   if (loading) {
     return (
       <div className={`${styles.card} ${compact ? styles.compact : ''}`}>
-        <div className={styles.skeleton} />
+        <div className={styles.skeleton} aria-label="Cargando vehículo" />
       </div>
     );
   }
@@ -39,11 +39,14 @@ export function ActiveVehicleCard({ compact = false }) {
           className={styles.btnPrimary}
           onClick={() => navigate('/vehiculos')}
         >
-          <Plus size={16} /> Agregar vehículo
+          <Plus size={16} aria-hidden="true" />
+          <span>Agregar vehículo</span>
         </button>
       </div>
     );
   }
+
+  const odometerValue = Number(vehicle.odometer);
 
   return (
     <div className={`${styles.card} ${compact ? styles.compact : ''}`}>
@@ -54,18 +57,22 @@ export function ActiveVehicleCard({ compact = false }) {
       <div className={styles.body}>
         <h3 className={styles.title}>
           {vehicle.brand} {vehicle.model}
-          <span className={styles.year}> {vehicle.year}</span>
+          {vehicle.year && <span className={styles.year}> {vehicle.year}</span>}
         </h3>
         <div className={styles.meta}>
-          <span className={styles.plate}>{vehicle.plate}</span>
-          <span className={styles.dot}>·</span>
-          <span>{FUEL_LABELS[vehicle.fuelType] ?? vehicle.fuelType}</span>
-          {vehicle.odometer > 0 && (
+          {vehicle.plate && <span className={styles.plate}>{vehicle.plate}</span>}
+          {vehicle.fuelType && (
+            <>
+              {vehicle.plate && <span className={styles.dot}>·</span>}
+              <span>{FUEL_LABELS[vehicle.fuelType] ?? vehicle.fuelType}</span>
+            </>
+          )}
+          {Number.isFinite(odometerValue) && odometerValue > 0 && (
             <>
               <span className={styles.dot}>·</span>
               <span className={styles.odometer}>
                 <Gauge size={12} aria-hidden="true" />
-                {vehicle.odometer.toLocaleString('es-AR')} km
+                {odometerValue.toLocaleString('es-AR')} km
               </span>
             </>
           )}

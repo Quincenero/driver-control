@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
+import { messageFor } from '../../../hooks/queryHelpers';
 import styles from './Register.module.css';
 
 export default function Register() {
@@ -13,19 +14,36 @@ export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMismatch =
+    confirmPassword.length > 0 && password !== confirmPassword;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    const trimmedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!trimmedName || !normalizedEmail) return;
+
+    if (password.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError('Las contraseñas no coinciden');
       return;
     }
+
+    setError('');
     setLoading(true);
+
     try {
-      await register(name, email, password);
-      navigate('/dashboard');
+      await register(trimmedName, normalizedEmail, password);
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Error al registrarse');
+      setError(messageFor(err, 'Error al registrarse'));
     } finally {
       setLoading(false);
     }
@@ -35,11 +53,15 @@ export default function Register() {
     <div className={styles.registerContainer}>
       <div className={styles.registerCard}>
         <div className={styles.header}>
-          <h1>🚗 Driver Control Pro</h1>
+          <h1>Driver Control Pro</h1>
           <p>Crea tu cuenta</p>
         </div>
 
-        {error && <div className={styles.error}>{error}</div>}
+        {error && (
+          <div className={styles.error} role="alert" aria-live="assertive">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.formGroup}>
@@ -47,9 +69,13 @@ export default function Register() {
             <input
               type="text"
               id="name"
+              name="name"
+              autoComplete="name"
+              className={styles.input}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
+              disabled={loading}
               placeholder="Tu nombre"
               autoFocus
             />
@@ -60,9 +86,13 @@ export default function Register() {
             <input
               type="email"
               id="email"
+              name="email"
+              autoComplete="email"
+              className={styles.input}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={loading}
               placeholder="correo@ejemplo.com"
             />
           </div>
@@ -72,9 +102,14 @@ export default function Register() {
             <input
               type="password"
               id="password"
+              name="password"
+              autoComplete="new-password"
+              className={styles.input}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={6}
+              disabled={loading}
               placeholder="Mínimo 6 caracteres"
             />
           </div>
@@ -84,11 +119,23 @@ export default function Register() {
             <input
               type="password"
               id="confirmPassword"
+              name="confirmPassword"
+              autoComplete="new-password"
+              className={`${styles.input} ${
+                passwordsMatch ? styles.valid : ''
+              } ${passwordsMismatch ? styles.invalid : ''}`}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
+              minLength={6}
+              disabled={loading}
               placeholder="Repite tu contraseña"
             />
+            {passwordsMismatch && (
+              <span className={styles.errorMessage}>
+                Las contraseñas no coinciden
+              </span>
+            )}
           </div>
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>

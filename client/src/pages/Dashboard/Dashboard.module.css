@@ -1,10 +1,10 @@
 /* ============================================
-   1. VARIABLES GLOBALES
+1. VARIABLES GLOBALES
    ============================================ */
 @import '../../styles/variables.css';
 
 /* ============================================
-   2. LAYOUT PRINCIPAL
+2. LAYOUT PRINCIPAL
    ============================================ */
 .dashboardContainer {
   max-width: var(--max-width);
@@ -22,7 +22,7 @@
 }
 
 /* ============================================
-   3. HEADER
+3. HEADER
    ============================================ */
 .dashboardHeader {
   display: flex;
@@ -136,7 +136,7 @@
 }
 
 /* ============================================
-   4. REFETCH INDICATOR
+4. REFETCH INDICATOR
    ============================================ */
 .refetchBar {
   position: absolute;
@@ -157,7 +157,7 @@
 }
 
 /* ============================================
-   5. MÉTRICAS (GRID)
+5. MÉTRICAS (GRID)
    ============================================ */
 .metricsGrid {
   display: grid;
@@ -167,7 +167,7 @@
 }
 
 /* ============================================
-   6. DOS COLUMNAS (Tabla + Gráfico)
+6. DOS COLUMNAS (Tabla + Gráfico)
    ============================================ */
 .twoColumns {
   display: grid;
@@ -258,7 +258,7 @@
 }
 
 /* ============================================
-   7. ACCIONES RÁPIDAS
+7. ACCIONES RÁPIDAS
    ============================================ */
 .quickActions {
   display: flex;
@@ -309,7 +309,7 @@
 }
 
 /* ============================================
-   8. ESTADOS (loading / error / empty)
+8. ESTADOS (loading / error / empty)
    ============================================ */
 .loadingState,
 .errorState,
@@ -348,8 +348,24 @@
   padding: 1rem;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .refetchBar {
+    animation: none;
+  }
+
+  .actionBtn,
+  .periodBtn,
+  .vehicleCta {
+    transition: none;
+  }
+
+  .actionBtn.primary:hover {
+    transform: none;
+  }
+}
+
 /* ============================================
-   9. RESPONSIVE
+9. RESPONSIVE
    ============================================ */
 @media (max-width: 1024px) {
   .twoColumns {

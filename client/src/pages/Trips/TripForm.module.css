@@ -7,14 +7,13 @@
    2. LAYOUT PRINCIPAL
    ============================================ */
 .formContainer {
-  max-width: 720px;   /* ← más ancho para que la tabla entre cómoda */
+  max-width: 720px;
   margin: 0 auto;
   padding: var(--spacing-md);
   min-height: 100vh;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-family);
-  /* quitar: display:flex + justify-content:center — ya no aplica con contenido alto */
 }
 
 /* ============================================
@@ -126,14 +125,14 @@
 
 .formInput:hover,
 .formSelect:hover {
-  border-color: var(--border-hover);
+  border-color: var(--border-hover, var(--border-color));
 }
 
 .formInput:focus,
 .formSelect:focus {
   outline: none;
   border-color: var(--accent-green);
-  background: var(--bg-active);
+  background: var(--bg-active, var(--bg-hover));
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
 }
 
@@ -142,7 +141,6 @@
   opacity: 0.7;
 }
 
-/* Select custom arrow */
 .formSelect {
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
@@ -157,7 +155,6 @@
   color: var(--text-primary);
 }
 
-/* Input de fecha/hora: fix del color del ícono nativo */
 .formInput[type='date'],
 .formInput[type='time'] {
   color-scheme: dark;
@@ -196,7 +193,7 @@
 }
 
 /* ============================================
-   8. BOTONES
+   8. BOTONES Y LISTADO
    ============================================ */
 .formActions {
   display: flex;
@@ -240,7 +237,6 @@
   box-shadow: none;
 }
 
-/* Spinner dentro del botón */
 .spinner {
   width: 14px;
   height: 14px;
@@ -251,7 +247,7 @@
 }
 
 .listSection {
-  margin-top: var(--spacing-xl);
+  margin-top: var(--spacing-xl, var(--spacing-lg));
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);

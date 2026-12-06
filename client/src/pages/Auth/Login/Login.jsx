@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
+import { messageFor } from '../../../hooks/queryHelpers';
 import styles from './Login.module.css';
 
 export default function Login() {
@@ -12,29 +13,23 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mensaje de éxito desde el registro
   const successMessage = location.state?.message;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !password) return;
+
     setError('');
     setLoading(true);
 
     try {
-      await login(email, password);
-      navigate('/dashboard');
+      await login(normalizedEmail, password);
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
-        setError('El servidor está despertando. Esperá unos segundos e intentá de nuevo.');
-      } else if (!err.response) {
-        setError('No se pudo conectar con el servidor. Revisá tu conexión a internet.');
-      } else if (err.response.status === 401) {
-        setError(err.response.data?.message || 'Credenciales inválidas. Revisá tu correo y contraseña.');
-      } else if (err.response.status >= 500) {
-        setError('Hubo un problema en el servidor. Intentá de nuevo en unos minutos.');
-      } else {
-        setError(err.response.data?.message || 'No se pudo iniciar sesión. Intentá de nuevo.');
-      }
+      setError(
+        messageFor(err, 'No se pudo iniciar sesión. Intentá de nuevo.')
+      );
     } finally {
       setLoading(false);
     }
@@ -44,12 +39,21 @@ export default function Login() {
     <div className={styles.loginContainer}>
       <div className={styles.loginCard}>
         <div className={styles.header}>
-          <h1>🚗 Driver Control Pro</h1>
+          <h1>Driver Control Pro</h1>
           <p>Inicia sesión para continuar</p>
         </div>
 
-        {successMessage && <div className={styles.success}>{successMessage}</div>}
-        {error && <div className={styles.error}>{error}</div>}
+        {successMessage && (
+          <div className={styles.success} role="status" aria-live="polite">
+            {successMessage}
+          </div>
+        )}
+
+        {error && (
+          <div className={styles.error} role="alert" aria-live="assertive">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.formGroup}>
@@ -57,9 +61,12 @@ export default function Login() {
             <input
               type="email"
               id="email"
+              name="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={loading}
               placeholder="correo@ejemplo.com"
               autoFocus
             />
@@ -70,9 +77,12 @@ export default function Login() {
             <input
               type="password"
               id="password"
+              name="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              disabled={loading}
               placeholder="Tu contraseña"
             />
           </div>

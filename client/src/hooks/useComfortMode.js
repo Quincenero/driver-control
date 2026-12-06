@@ -3,22 +3,39 @@ import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'comfort-mode';
 
+const readInitialComfortMode = () => {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export function useComfortMode() {
-  const [enabled, setEnabled] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem(STORAGE_KEY) === '1';
-  });
+  const [enabled, setEnabled] = useState(readInitialComfortMode);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('comfort-mode', enabled);
-    if (enabled) {
-      localStorage.setItem(STORAGE_KEY, '1');
-    } else {
-      localStorage.removeItem(STORAGE_KEY);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('comfort-mode', enabled);
+    }
+
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        if (enabled) {
+          window.localStorage.setItem(STORAGE_KEY, '1');
+        } else {
+          window.localStorage.removeItem(STORAGE_KEY);
+        }
+      } catch {
+        // Ignora errores si el almacenamiento no está disponible
+      }
     }
   }, [enabled]);
 
-  const toggle = useCallback(() => setEnabled((v) => !v), []);
+  const toggle = useCallback(() => {
+    setEnabled((prev) => !prev);
+  }, []);
 
-  return { enabled, toggle };
+  return { enabled, toggle, setEnabled };
 }

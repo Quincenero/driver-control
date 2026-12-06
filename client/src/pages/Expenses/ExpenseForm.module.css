@@ -1,26 +1,26 @@
 /* ============================================
-   1. IMPORTACIÓN DE VARIABLES GLOBALES
+1. IMPORTACIÓN DE VARIABLES GLOBALES
    ============================================ */
 @import '../../styles/variables.css';
 
 /* ============================================
-   2. LAYOUT PRINCIPAL
+2. LAYOUT PRINCIPAL
    ============================================ */
 .formContainer {
   max-width: 520px;
   margin: 0 auto;
   padding: var(--spacing-md);
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-family);
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
 
 /* ============================================
-   3. HEADER DE LA PÁGINA
+3. HEADER DE LA PÁGINA
    ============================================ */
 .formHeader {
   display: flex;
@@ -73,7 +73,7 @@
 }
 
 /* ============================================
-   4. TARJETA DEL FORMULARIO
+4. TARJETA DEL FORMULARIO
    ============================================ */
 .formCard {
   background: var(--bg-secondary);
@@ -86,7 +86,7 @@
 }
 
 /* ============================================
-   5. CAMPOS DEL FORMULARIO
+5. CAMPOS DEL FORMULARIO
    ============================================ */
 .formGroup {
   display: flex;
@@ -102,15 +102,6 @@
   font-weight: 500;
 }
 
-.optional {
-  font-size: 0.65rem;
-  color: var(--text-muted);
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  margin-left: 0.3rem;
-}
-
 .formInput,
 .formSelect {
   width: 100%;
@@ -124,10 +115,11 @@
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   -webkit-appearance: none;
   appearance: none;
+  box-sizing: border-box;
 }
 
-.formInput:hover,
-.formSelect:hover {
+.formInput:hover:not(:disabled),
+.formSelect:hover:not(:disabled) {
   border-color: var(--border-hover);
 }
 
@@ -137,6 +129,18 @@
   border-color: var(--accent-green);
   background: var(--bg-active);
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+}
+
+.formInput:focus-visible,
+.formSelect:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.formInput:disabled,
+.formSelect:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .formInput::placeholder {
@@ -166,7 +170,7 @@
 }
 
 /* ============================================
-   6. FILA DE DOS COLUMNAS (fecha + hora)
+6. FILA DE DOS COLUMNAS
    ============================================ */
 .formRow {
   display: grid;
@@ -175,7 +179,7 @@
 }
 
 /* ============================================
-   7. MENSAJE DE ERROR
+7. MENSAJE DE ERROR
    ============================================ */
 .formError {
   display: flex;
@@ -198,7 +202,7 @@
 }
 
 /* ============================================
-   8. BOTONES
+8. BOTONES
    ============================================ */
 .formActions {
   display: flex;
@@ -256,7 +260,6 @@
   to { transform: rotate(360deg); }
 }
 
-
 .listSection {
   margin-top: var(--spacing-xl);
   background: var(--bg-secondary);
@@ -282,8 +285,27 @@
   color: var(--text-muted);
   font-weight: 400;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .formError,
+  .spinner {
+    animation: none;
+  }
+
+  .backBtn,
+  .formInput,
+  .formSelect,
+  .submitBtn {
+    transition: none;
+  }
+
+  .submitBtn:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
 /* ============================================
-   9. RESPONSIVE
+9. RESPONSIVE
    ============================================ */
 @media (max-width: 720px) {
   .formContainer {
