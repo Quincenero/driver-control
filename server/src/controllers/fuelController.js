@@ -12,6 +12,74 @@ const getValidFuelTypes = () => {
   return Array.isArray(enumValues) && enumValues.length > 0 ? enumValues : null;
 };
 
+const parseMes = (rawMes) => {
+  if (rawMes === undefined || rawMes === null || rawMes === '') {
+    return null;
+  }
+  const monthNum = Number(rawMes);
+  if (!Number.isInteger(monthNum) || monthNum < 1 || monthNum > 12) {
+    return NaN;
+  }
+  return monthNum;
+};
+
+const parseAnio = (rawAnio) => {
+  if (rawAnio === undefined || rawAnio === null || rawAnio === '') {
+    return null;
+  }
+  const yearNum = Number(rawAnio);
+  if (!Number.isInteger(yearNum) || yearNum < 1970 || yearNum > 2100) {
+    return NaN;
+  }
+  return yearNum;
+};
+
+const getMonthRange = (anio, mes) => {
+  const targetYear = anio ?? new Date().getFullYear();
+  const desde = new Date(targetYear, mes - 1, 1, 0, 0, 0, 0);
+  const hasta = new Date(targetYear, mes, 0, 23, 59, 59, 999);
+  return { $gte: desde, $lte: hasta };
+};
+
+const getYearRange = (anio) => {
+  const desde = new Date(anio, 0, 1, 0, 0, 0, 0);
+  const hasta = new Date(anio, 11, 31, 23, 59, 59, 999);
+  return { $gte: desde, $lte: hasta };
+};
+
+const buildFechaFiltro = ({ periodo, fecha, mes, anio }) => {
+  if (mes !== null) {
+    return getMonthRange(anio, mes);
+  }
+
+  if (anio !== null && periodo === 'año') {
+    return getYearRange(anio);
+  }
+
+  if (fecha) {
+    const fechaStr = String(fecha).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+      return { invalid: 'Fecha inválida. Usá el formato YYYY-MM-DD' };
+    }
+    const [y, m, d] = fechaStr.split('-').map(Number);
+    const desde = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const hasta = new Date(y, m - 1, d, 23, 59, 59, 999);
+
+    if (
+      Number.isNaN(desde.getTime()) ||
+      desde.getFullYear() !== y ||
+      desde.getMonth() !== m - 1 ||
+      desde.getDate() !== d
+    ) {
+      return { invalid: 'Fecha calendario inválida' };
+    }
+
+    return { $gte: desde, $lte: hasta };
+  }
+
+  return getDateRange(periodo);
+};
+
 const parseFechaLocal = (fechaStr) => {
   if (!fechaStr) return new Date();
   const str = String(fechaStr).trim();
@@ -41,8 +109,6 @@ const parseFechaLocal = (fechaStr) => {
   return result;
 };
 
-// Devuelve true si el vehículo existe y pertenece al usuario.
-// Si viene null/undefined/vacío, se considera válido (opcional).
 const isValidVehicle = async (vehiculoId, userId) => {
   if (!vehiculoId) return true;
   if (!isValidObjectId(vehiculoId)) return false;
@@ -50,10 +116,18 @@ const isValidVehicle = async (vehiculoId, userId) => {
   return Boolean(exists);
 };
 
-// GET /api/fuel?periodo=hoy|semana|mes|año
+// GET /api/fuel?periodo=hoy|semana|mes|año&mes=1&anio=2026
 export const getFuels = async (req, res, next) => {
   try {
-    const { periodo = 'hoy', tipo, fecha } = req.query;
+    const {
+      periodo = 'hoy',
+      tipo,
+      fecha,
+      mes,
+      month,
+      anio,
+      year,
+    } = req.query;
 
     if (!PERIODOS_VALIDOS.includes(periodo)) {
       return res.status(400).json({
@@ -62,36 +136,40 @@ export const getFuels = async (req, res, next) => {
       });
     }
 
-    const filtro = { user: req.user._id };
-
-    if (fecha) {
-      const fechaStr = String(fecha).trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Fecha inválida. Usá el formato YYYY-MM-DD',
-        });
-      }
-      const [y, m, d] = fechaStr.split('-').map(Number);
-      const desde = new Date(y, m - 1, d, 0, 0, 0, 0);
-      const hasta = new Date(y, m - 1, d, 23, 59, 59, 999);
-
-      if (
-        Number.isNaN(desde.getTime()) ||
-        desde.getFullYear() !== y ||
-        desde.getMonth() !== m - 1 ||
-        desde.getDate() !== d
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: 'Fecha calendario inválida',
-        });
-      }
-
-      filtro.fecha = { $gte: desde, $lte: hasta };
-    } else {
-      filtro.fecha = getDateRange(periodo);
+    const mesParsed = parseMes(mes ?? month);
+    if (Number.isNaN(mesParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mes inválido (debe ser entre 1 y 12)',
+      });
     }
+
+    const anioParsed = parseAnio(anio ?? year);
+    if (Number.isNaN(anioParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Año inválido',
+      });
+    }
+
+    const fechaFiltro = buildFechaFiltro({
+      periodo,
+      fecha,
+      mes: mesParsed,
+      anio: anioParsed,
+    });
+
+    if (fechaFiltro?.invalid) {
+      return res.status(400).json({
+        success: false,
+        message: fechaFiltro.invalid,
+      });
+    }
+
+    const filtro = {
+      user: req.user._id,
+      fecha: fechaFiltro,
+    };
 
     if (tipo) {
       filtro.tipo = String(tipo).trim();
@@ -169,15 +247,45 @@ export const createFuel = async (req, res, next) => {
   }
 };
 
-// GET /api/fuel/summary?periodo=hoy|semana|mes|año
+// GET /api/fuel/summary?periodo=hoy|semana|mes|año&mes=1&anio=2026
 export const getFuelSummary = async (req, res, next) => {
   try {
-    const { periodo = 'hoy' } = req.query;
+    const { periodo = 'hoy', fecha, mes, month, anio, year } = req.query;
 
     if (!PERIODOS_VALIDOS.includes(periodo)) {
       return res.status(400).json({
         success: false,
         message: `Periodo inválido. Válidos: ${PERIODOS_VALIDOS.join(', ')}`,
+      });
+    }
+
+    const mesParsed = parseMes(mes ?? month);
+    if (Number.isNaN(mesParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mes inválido (debe ser entre 1 y 12)',
+      });
+    }
+
+    const anioParsed = parseAnio(anio ?? year);
+    if (Number.isNaN(anioParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Año inválido',
+      });
+    }
+
+    const fechaFiltro = buildFechaFiltro({
+      periodo,
+      fecha,
+      mes: mesParsed,
+      anio: anioParsed,
+    });
+
+    if (fechaFiltro?.invalid) {
+      return res.status(400).json({
+        success: false,
+        message: fechaFiltro.invalid,
       });
     }
 
@@ -187,7 +295,7 @@ export const getFuelSummary = async (req, res, next) => {
       {
         $match: {
           user: userId,
-          fecha: getDateRange(periodo),
+          fecha: fechaFiltro,
         },
       },
       {
