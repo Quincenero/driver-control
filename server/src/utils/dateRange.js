@@ -1,6 +1,15 @@
-// utils/dateRange.js
+export const PERIODOS_VALIDOS = ['hoy', 'semana', 'mes', 'año', 'ano'];
 
-export function getDateRange(periodo, now = new Date()) {
+export function getDateRange(periodo, now = new Date(), anio = null) {
+  if (anio !== null && anio !== undefined && anio !== '') {
+    const yearNum = Number(anio);
+    if (Number.isInteger(yearNum) && yearNum >= 1970 && yearNum <= 2100) {
+      const start = new Date(yearNum, 0, 1, 0, 0, 0, 0);
+      const end = new Date(yearNum + 1, 0, 1, 0, 0, 0, 0);
+      return { $gte: start, $lt: end };
+    }
+  }
+
   const end = new Date(now);
   end.setHours(23, 59, 59, 999);
 
@@ -33,8 +42,6 @@ export function getDateRange(periodo, now = new Date()) {
 
   return { $gte: start, $lte: end };
 }
-
-export const PERIODOS_VALIDOS = ['hoy', 'semana', 'mes', 'año', 'ano'];
 
 /** @deprecated usa getDateRange */
 export function getStartDate(periodo) {

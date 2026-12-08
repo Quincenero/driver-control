@@ -17,6 +17,7 @@ const registerConnectionListeners = () => {
 };
 
 const connectDB = async () => {
+  
   if (!process.env.MONGO_URI) {
     throw new Error('Falta la variable de entorno MONGO_URI');
   }

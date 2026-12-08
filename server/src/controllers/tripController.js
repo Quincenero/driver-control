@@ -2,6 +2,17 @@
 import Trip from '../models/Trip.js';
 import { getDateRange, PERIODOS_VALIDOS } from '../utils/dateRange.js';
 
+const parseMes = (rawMes) => {
+  if (rawMes === undefined || rawMes === null || rawMes === '') {
+    return null;
+  }
+  const monthNum = Number(rawMes);
+  if (!Number.isInteger(monthNum) || monthNum < 1 || monthNum > 12) {
+    return NaN;
+  }
+  return monthNum;
+};
+
 const parseFechaHora = (fecha, hora) => {
   // Sin fecha válida → ahora
   if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
@@ -25,10 +36,36 @@ const parseFechaHora = (fecha, hora) => {
   return result;
 };
 
-// GET /api/trips?periodo=hoy|semana|mes|año
+const parseAnio = (rawAnio) => {
+  if (rawAnio === undefined || rawAnio === null || rawAnio === '') {
+    return null;
+  }
+  const yearNum = Number(rawAnio);
+  if (!Number.isInteger(yearNum) || yearNum < 1970 || yearNum > 2100) {
+    return NaN;
+  }
+  return yearNum;
+};
+
+const buildFechaFiltro = ({ periodo, fecha, anio }) => {
+  if (anio !== null) {
+    return getDateRange(periodo, new Date(), anio);
+  }
+
+  if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    const [y, m, d] = fecha.split('-').map(Number);
+    const desde = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const hasta = new Date(y, m - 1, d, 23, 59, 59, 999);
+    return { $gte: desde, $lte: hasta };
+  }
+
+  return getDateRange(periodo);
+};
+
+// GET /api/trips?periodo=hoy|semana|mes|año&anio=2026
 export const getTrips = async (req, res, next) => {
   try {
-    const { periodo = 'hoy', plataforma, tipoPago, fecha } = req.query;
+    const { periodo = 'hoy', plataforma, tipoPago, fecha, anio, year } = req.query;
 
     if (!PERIODOS_VALIDOS.includes(periodo)) {
       return res.status(400).json({
@@ -37,53 +74,30 @@ export const getTrips = async (req, res, next) => {
       });
     }
 
-    const todos = await Trip.find({
-      user: req.user._id,
-    })
-    .sort({ fecha: -1 })
-    .limit(10)
-    .lean();
-
-    console.log(
-      'Últimos viajes:',
-      todos.map(t => ({
-        fecha: t.fecha,
-        monto: t.monto,
-        plataforma: t.plataforma,
-      }))
-    );
-
-    const filtro ={
-      user: req.user._id,
-    };
-
-    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-      const [y, m, d] = fecha.split('-').map(Number);
-      const desde = new Date(y, m - 1, d, 0, 0, 0, 0);
-      const hasta = new Date(y, m - 1, d, 23, 59, 59, 999);
-      filtro.fecha = { $gte: desde, $lte: hasta };
-    } else {
-      filtro.fecha = getDateRange(periodo);
+    const anioParsed = parseAnio(anio ?? year);
+    if (Number.isNaN(anioParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Año inválido',
+      });
     }
+
+    const filtro = {
+      user: req.user._id,
+      fecha: buildFechaFiltro({ periodo, fecha, anio: anioParsed }),
+    };
 
     if (plataforma) {
       filtro.plataforma = plataforma;
     }
-    
+
     if (tipoPago) {
       filtro.tipoPago = tipoPago;
     }
 
-    console.log('Periodo recibido:', periodo);
-    console.log('Filtro Mongo:', filtro);
-    console.log('Rango fecha:', filtro.fecha);
-
     const trips = await Trip.find(filtro)
       .sort({ fecha: -1 })
-      .limit(200)
       .lean();
-
-      console.log('Cantidad encontrada:', trips.length);
 
     res.json({ success: true, count: trips.length, trips });
   } catch (error) {
@@ -120,10 +134,10 @@ export const createTrip = async (req, res, next) => {
   }
 };
 
-// GET /api/trips/stats?periodo=hoy|semana|mes|año
+// GET /api/trips/stats?periodo=hoy|semana|mes|año&anio=2026
 export const getTripStats = async (req, res, next) => {
   try {
-    const { periodo = 'hoy' } = req.query;
+    const { periodo = 'hoy', fecha, anio, year } = req.query;
 
     if (!PERIODOS_VALIDOS.includes(periodo)) {
       return res.status(400).json({
@@ -132,15 +146,17 @@ export const getTripStats = async (req, res, next) => {
       });
     }
 
-    console.log('[getTripStats]', {
-      periodo,
-      userId: req.user._id.toString(),
-      range: getDateRange(periodo),
-    });
+    const anioParsed = parseAnio(anio ?? year);
+    if (Number.isNaN(anioParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Año inválido',
+      });
+    }
 
     const matchQuery = {
       user: req.user._id,
-      fecha: getDateRange(periodo),
+      fecha: buildFechaFiltro({ periodo, fecha, anio: anioParsed }),
     };
 
     const result = await Trip.aggregate([
@@ -208,10 +224,17 @@ export const updateTrip = async (req, res, next) => {
       });
     }
 
-    // Solo actualizamos si viene el campo (permite partial updates)
     if (fecha !== undefined || hora !== undefined) {
-      trip.fecha = parseFechaHora(fecha, hora);
+      if (fecha) {
+        trip.fecha = parseFechaHora(fecha, hora);
+      } else if (hora && /^\d{2}:\d{2}(:\d{2})?$/.test(hora)) {
+        const [hh, mm, ss = 0] = hora.split(':').map(Number);
+        const updatedDate = new Date(trip.fecha);
+        updatedDate.setHours(hh, mm, ss, 0);
+        trip.fecha = updatedDate;
+      }
     }
+
     if (plataforma !== undefined) trip.plataforma = plataforma;
     if (tipoPago !== undefined) trip.tipoPago = tipoPago;
     trip.monto = montoNum;
