@@ -241,7 +241,7 @@ export default function Dashboard() {
       ...prev,
       periodo: mesNum ? 'mes' : 'hoy',
       mes: mesNum,
-      anio: mesNum ? prev.anio || currentYear : undefined,
+      anio: mesNum ? currentYear : undefined,
     }));
   };
 

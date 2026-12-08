@@ -13,29 +13,6 @@ const parseMes = (rawMes) => {
   return monthNum;
 };
 
-const parseFechaHora = (fecha, hora) => {
-  // Sin fecha válida → ahora
-  if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-    return new Date();
-  }
-
-  const [y, m, d] = fecha.split('-').map(Number);
-
-  // Construcción en hora LOCAL (evita bug de UTC con 'YYYY-MM-DD')
-  const result = new Date(y, m - 1, d, 0, 0, 0, 0);
-
-  if (hora && /^\d{2}:\d{2}(:\d{2})?$/.test(hora)) {
-    const [hh, mm, ss = 0] = hora.split(':').map(Number);
-    result.setHours(hh, mm, ss, 0);
-  } else {
-    // Sin hora → usar la hora actual del servidor
-    const now = new Date();
-    result.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
-  }
-
-  return result;
-};
-
 const parseAnio = (rawAnio) => {
   if (rawAnio === undefined || rawAnio === null || rawAnio === '') {
     return null;
@@ -47,7 +24,47 @@ const parseAnio = (rawAnio) => {
   return yearNum;
 };
 
-const buildFechaFiltro = ({ periodo, fecha, anio }) => {
+const parseFechaHora = (fecha, hora) => {
+  if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    return new Date();
+  }
+
+  const [y, m, d] = fecha.split('-').map(Number);
+  const result = new Date(y, m - 1, d, 0, 0, 0, 0);
+
+  if (hora && /^\d{2}:\d{2}(:\d{2})?$/.test(hora)) {
+    const [hh, mm, ss = 0] = hora.split(':').map(Number);
+    result.setHours(hh, mm, ss, 0);
+  } else {
+    const now = new Date();
+    result.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
+  }
+
+  return result;
+};
+
+const getMonthRange = (anio, mes) => {
+  const targetYear = anio ?? new Date().getFullYear();
+  const desde = new Date(targetYear, mes - 1, 1, 0, 0, 0, 0);
+  const hasta = new Date(targetYear, mes, 0, 23, 59, 59, 999);
+  return { $gte: desde, $lte: hasta };
+};
+
+const getYearRange = (anio) => {
+  const desde = new Date(anio, 0, 1, 0, 0, 0, 0);
+  const hasta = new Date(anio, 11, 31, 23, 59, 59, 999);
+  return { $gte: desde, $lte: hasta };
+};
+
+const buildFechaFiltro = ({ periodo, fecha, mes, anio }) => {
+  if (mes !== null) {
+    return getMonthRange(anio, mes);
+  }
+
+  if (anio !== null && periodo === 'año') {
+    return getYearRange(anio);
+  }
+
   if (anio !== null) {
     return getDateRange(periodo, new Date(), anio);
   }
@@ -62,15 +79,32 @@ const buildFechaFiltro = ({ periodo, fecha, anio }) => {
   return getDateRange(periodo);
 };
 
-// GET /api/trips?periodo=hoy|semana|mes|año&anio=2026
+// GET /api/trips?periodo=hoy|semana|mes|año&mes=1&anio=2026
 export const getTrips = async (req, res, next) => {
   try {
-    const { periodo = 'hoy', plataforma, tipoPago, fecha, anio, year } = req.query;
+    const {
+      periodo = 'hoy',
+      plataforma,
+      tipoPago,
+      fecha,
+      mes,
+      month,
+      anio,
+      year,
+    } = req.query;
 
     if (!PERIODOS_VALIDOS.includes(periodo)) {
       return res.status(400).json({
         success: false,
         message: `Periodo inválido. Válidos: ${PERIODOS_VALIDOS.join(', ')}`,
+      });
+    }
+
+    const mesParsed = parseMes(mes ?? month);
+    if (Number.isNaN(mesParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mes inválido (debe ser entre 1 y 12)',
       });
     }
 
@@ -84,7 +118,12 @@ export const getTrips = async (req, res, next) => {
 
     const filtro = {
       user: req.user._id,
-      fecha: buildFechaFiltro({ periodo, fecha, anio: anioParsed }),
+      fecha: buildFechaFiltro({
+        periodo,
+        fecha,
+        mes: mesParsed,
+        anio: anioParsed,
+      }),
     };
 
     if (plataforma) {
@@ -95,9 +134,7 @@ export const getTrips = async (req, res, next) => {
       filtro.tipoPago = tipoPago;
     }
 
-    const trips = await Trip.find(filtro)
-      .sort({ fecha: -1 })
-      .lean();
+    const trips = await Trip.find(filtro).sort({ fecha: -1 }).lean();
 
     res.json({ success: true, count: trips.length, trips });
   } catch (error) {
@@ -134,15 +171,30 @@ export const createTrip = async (req, res, next) => {
   }
 };
 
-// GET /api/trips/stats?periodo=hoy|semana|mes|año&anio=2026
+// GET /api/trips/stats?periodo=hoy|semana|mes|año&mes=1&anio=2026
 export const getTripStats = async (req, res, next) => {
   try {
-    const { periodo = 'hoy', fecha, anio, year } = req.query;
+    const {
+      periodo = 'hoy',
+      fecha,
+      mes,
+      month,
+      anio,
+      year,
+    } = req.query;
 
     if (!PERIODOS_VALIDOS.includes(periodo)) {
       return res.status(400).json({
         success: false,
         message: `Periodo inválido. Válidos: ${PERIODOS_VALIDOS.join(', ')}`,
+      });
+    }
+
+    const mesParsed = parseMes(mes ?? month);
+    if (Number.isNaN(mesParsed)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mes inválido (debe ser entre 1 y 12)',
       });
     }
 
@@ -156,7 +208,12 @@ export const getTripStats = async (req, res, next) => {
 
     const matchQuery = {
       user: req.user._id,
-      fecha: buildFechaFiltro({ periodo, fecha, anio: anioParsed }),
+      fecha: buildFechaFiltro({
+        periodo,
+        fecha,
+        mes: mesParsed,
+        anio: anioParsed,
+      }),
     };
 
     const result = await Trip.aggregate([

@@ -7,18 +7,31 @@
 2. LAYOUT PRINCIPAL
    ============================================ */
 .dashboardContainer {
-  max-width: var(--max-width);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(var(--max-width, 1280px), 100%);
+  min-width: 0;
   margin: 0 auto;
-  padding: var(--spacing-md);
+  padding: var(--spacing-md, 1rem);
   min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: clip;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-family);
 }
 
+.dashboardContainer *,
+.dashboardContainer *::before,
+.dashboardContainer *::after {
+  box-sizing: border-box;
+}
+
 .dashboardContent {
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* ============================================
@@ -29,19 +42,23 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md) var(--spacing-lg);
+  gap: var(--spacing-md, 1rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--spacing-md, 1rem) var(--spacing-lg, 1.5rem);
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  margin-bottom: var(--spacing-xl);
+  margin-bottom: var(--spacing-xl, 1.5rem);
 }
 
 .pageTitle {
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
+  gap: var(--spacing-md, 1rem);
   flex-wrap: wrap;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -49,20 +66,25 @@
   font-size: 1.15rem;
   font-weight: 600;
   margin: 0;
-  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .vehicleTag {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.4rem;
   font-size: 0.8rem;
   color: var(--text-secondary);
   padding: 0.3rem 0.7rem;
+  max-width: 100%;
+  min-width: 0;
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .vehiclePlate {
@@ -78,10 +100,13 @@
 .vehicleCta {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
   font-size: 0.78rem;
   font-weight: 500;
   padding: 0.35rem 0.8rem;
+  max-width: 100%;
+  min-width: 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--accent-green);
@@ -102,18 +127,29 @@
 
 .headerRight {
   display: flex;
-  gap: var(--spacing-sm);
+  align-items: center;
+  gap: var(--spacing-sm, 0.5rem);
   flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .periodBtn {
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-muted);
-  padding: 0.4rem 1rem;
+  padding: 0.45rem 0.95rem;
+  min-height: 36px;
+  max-width: 100%;
+  min-width: 0;
   border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 0.8rem;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   transition: background 0.2s, color 0.2s, border-color 0.2s;
   font-family: inherit;
 }
@@ -138,13 +174,26 @@
 .periodSelect {
   background-color: var(--bg-hover, #1f2937);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-full);
   color: var(--text-primary, #f9fafb);
-  padding: 0.35rem 0.6rem;
+  padding: 0.45rem 0.85rem;
+  min-height: 36px;
+  max-width: 100%;
+  min-width: 0;
   font-size: 0.8rem;
+  line-height: 1.2;
   font-family: inherit;
   color-scheme: dark;
   cursor: pointer;
+}
+
+.periodSelect:hover {
+  border-color: var(--accent-green);
+}
+
+.periodSelect:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
 }
 
 .periodSelect option {
@@ -159,6 +208,7 @@
   position: absolute;
   top: -0.5rem;
   right: 0;
+  max-width: 100%;
   font-size: 0.7rem;
   color: var(--text-muted);
   background: var(--bg-hover);
@@ -178,9 +228,12 @@
    ============================================ */
 .metricsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-xl);
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: var(--spacing-md, 1rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: var(--spacing-xl, 1.5rem);
 }
 
 /* ============================================
@@ -188,16 +241,21 @@
    ============================================ */
 .twoColumns {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: var(--spacing-lg);
-  margin-bottom: var(--spacing-xl);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--spacing-lg, 1.25rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: var(--spacing-xl, 1.5rem);
 }
 
 .card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-lg);
+  padding: var(--spacing-lg, 1.5rem);
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -205,24 +263,36 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--spacing-md);
-  gap: var(--spacing-sm);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm, 0.5rem);
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: var(--spacing-md, 1rem);
 }
 
 .cardHeader h3 {
   font-size: 1rem;
   font-weight: 600;
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .periodLabel {
   font-size: 0.75rem;
   color: var(--text-muted);
-  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* --- Tabla de viajes --- */
 .tableResponsive {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -270,8 +340,12 @@
 
 /* --- Gráfico --- */
 .pieChartContainer {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 260px;
   margin: 0 auto;
+  overflow: hidden;
 }
 
 /* ============================================
@@ -280,15 +354,21 @@
 .quickActions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-sm);
+  gap: var(--spacing-sm, 0.5rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: var(--spacing-sm, 0.5rem);
 }
 
 .actionBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 0.6rem 1.2rem;
+  max-width: 100%;
+  min-width: 0;
   border-radius: var(--radius-full);
   font-size: 0.85rem;
   font-weight: 500;
@@ -332,6 +412,9 @@
 .errorState,
 .emptyState {
   min-height: 180px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -372,6 +455,7 @@
 
   .actionBtn,
   .periodBtn,
+  .periodSelect,
   .vehicleCta {
     transition: none;
   }
@@ -386,7 +470,7 @@
    ============================================ */
 @media (max-width: 1024px) {
   .twoColumns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -394,7 +478,8 @@
   .dashboardHeader {
     flex-direction: column;
     align-items: stretch;
-    gap: var(--spacing-sm);
+    gap: var(--spacing-sm, 0.5rem);
+    padding: var(--spacing-md, 1rem);
   }
 
   .pageTitle {
@@ -402,11 +487,12 @@
   }
 
   .headerRight {
-    justify-content: center;
+    width: 100%;
+    justify-content: stretch;
   }
 
   .metricsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .quickActions {
@@ -415,20 +501,34 @@
 }
 
 @media (max-width: 480px) {
+  .dashboardContainer {
+    padding: var(--spacing-sm, 0.5rem);
+  }
+
+  .card {
+    padding: var(--spacing-md, 1rem);
+  }
+
   .metricsGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pageTitle {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
   .headerRight {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-sm, 0.5rem);
     width: 100%;
   }
 
-  .periodBtn {
-    flex: 1;
+  .periodBtn,
+  .periodSelect {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 }
