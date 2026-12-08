@@ -7,14 +7,24 @@
 2. LAYOUT PRINCIPAL
    ============================================ */
 .formContainer {
-  max-width: 720px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(720px, 100%);
+  min-width: 0;
   margin: 0 auto;
-  padding: var(--spacing-md);
+  padding: var(--spacing-md, 1rem);
   min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: clip;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-family);
+}
+
+.formContainer *,
+.formContainer *::before,
+.formContainer *::after {
+  box-sizing: border-box;
 }
 
 /* ============================================
@@ -24,18 +34,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-lg);
+  flex-wrap: wrap;
+  gap: var(--spacing-md, 1rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: var(--spacing-lg, 1.25rem);
 }
 
 .backBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-muted);
   padding: 0.4rem 0.9rem;
+  max-width: 100%;
+  min-width: 0;
   border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 0.8rem;
@@ -59,7 +76,10 @@
   font-weight: 700;
   margin: 0;
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .formTitle span {
@@ -77,10 +97,13 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-lg);
+  padding: var(--spacing-lg, 1.5rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  gap: var(--spacing-md, 1rem);
 }
 
 /* ============================================
@@ -90,6 +113,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .formLabel {
@@ -103,6 +129,8 @@
 .formInput,
 .formSelect {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.65rem 0.85rem;
   background: var(--bg-hover);
   border: 1px solid var(--border-color);
@@ -113,7 +141,6 @@
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   -webkit-appearance: none;
   appearance: none;
-  box-sizing: border-box;
 }
 
 .formInput:hover:not(:disabled),
@@ -170,8 +197,11 @@
    ============================================ */
 .formRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--spacing-md);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-md, 1rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* ============================================
@@ -181,6 +211,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.7rem 0.9rem;
   background: rgba(244, 63, 94, 0.1);
   border: 1px solid var(--accent-red, #f43f5e);
@@ -188,6 +220,7 @@
   color: var(--accent-red, #f43f5e);
   font-size: 0.8rem;
   font-weight: 500;
+  overflow-wrap: anywhere;
   animation: shake 0.3s ease-in-out;
 }
 
@@ -202,8 +235,12 @@
    ============================================ */
 .formActions {
   display: flex;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-sm);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm, 0.5rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: var(--spacing-sm, 0.5rem);
 }
 
 .submitBtn {
@@ -213,6 +250,8 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.2rem;
+  max-width: 100%;
+  min-width: 0;
   background: var(--accent-green);
   color: var(--bg-primary);
   border: none;
@@ -245,6 +284,7 @@
 .spinner {
   width: 14px;
   height: 14px;
+  flex-shrink: 0;
   border: 2px solid rgba(15, 15, 26, 0.3);
   border-top-color: var(--bg-primary);
   border-radius: 50%;
@@ -256,24 +296,34 @@
 }
 
 .listSection {
-  margin-top: var(--spacing-xl);
+  margin-top: var(--spacing-xl, 1.5rem);
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-lg);
+  padding: var(--spacing-lg, 1.5rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .listHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--spacing-md);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm, 0.5rem);
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: var(--spacing-md, 1rem);
 }
 
 .listTitle {
   font-size: 1rem;
   font-weight: 600;
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .listCount {
@@ -304,7 +354,7 @@
    ============================================ */
 @media (max-width: 480px) {
   .formContainer {
-    padding: var(--spacing-sm);
+    padding: var(--spacing-sm, 0.5rem);
   }
 
   .formHeader {
@@ -321,11 +371,12 @@
     justify-content: center;
   }
 
-  .formCard {
-    padding: var(--spacing-md);
+  .formCard,
+  .listSection {
+    padding: var(--spacing-md, 1rem);
   }
 
   .formRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

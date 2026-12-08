@@ -60,7 +60,7 @@ export default function ExpenseForm() {
       });
       setAmount('');
       setDescription('');
-      refetch();
+      await refetch();
     } catch (err) {
       setError(messageFor(err, 'Error al registrar el gasto'));
     } finally {

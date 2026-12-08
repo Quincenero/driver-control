@@ -67,7 +67,7 @@ export default function FuelForm() {
       setTotal('');
       setLugarCarga('');
       setTipo('GNC');
-      refetch();
+      await refetch();
     } catch (err) {
       setError(messageFor(err, 'Error al registrar combustible'));
     } finally {

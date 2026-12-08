@@ -3,25 +3,40 @@
 .filters {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-  padding-bottom: var(--spacing-md);
+  gap: var(--spacing-sm, 0.5rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: var(--spacing-md, 1rem);
+  padding-bottom: var(--spacing-md, 1rem);
   border-bottom: 1px solid var(--border-color);
+}
+
+.filters *,
+.filters *::before,
+.filters *::after {
+  box-sizing: border-box;
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-sm, 0.5rem);
   justify-content: space-between;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .periods,
 .types {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .chip {
@@ -29,11 +44,14 @@
   border: 1px solid var(--border-color);
   color: var(--text-muted);
   padding: 0.3rem 0.75rem;
+  max-width: 100%;
+  min-width: 0;
   border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 0.75rem;
   font-weight: 500;
   font-family: inherit;
+  white-space: nowrap;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
@@ -43,7 +61,8 @@
 }
 
 .chip:focus-visible,
-.clearBtn:focus-visible {
+.clearBtn:focus-visible,
+.select:focus-visible {
   outline: 2px solid var(--accent-green);
   outline-offset: 2px;
 }
@@ -55,10 +74,37 @@
   font-weight: 600;
 }
 
+.select {
+  background-color: var(--bg-hover, #1f2937);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  color: var(--text-primary, #f9fafb);
+  padding: 0.3rem 0.7rem;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-family: inherit;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--accent-green);
+}
+
+.select option {
+  background-color: var(--bg-secondary, #111827);
+  color: var(--text-primary, #f9fafb);
+}
+
 .customDate {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .dateLabel {
@@ -70,6 +116,7 @@
   letter-spacing: 0.05em;
   color: var(--text-muted);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .dateInput {
@@ -78,6 +125,8 @@
   border-radius: var(--radius-md);
   color: var(--text-primary);
   padding: 0.35rem 0.6rem;
+  max-width: 100%;
+  min-width: 0;
   font-size: 0.8rem;
   font-family: inherit;
   color-scheme: dark;
@@ -102,6 +151,8 @@
   border: 1px solid var(--border-color);
   color: var(--text-muted);
   padding: 0.3rem 0.75rem;
+  max-width: 100%;
+  min-width: 0;
   border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 0.75rem;
@@ -114,8 +165,22 @@
   color: var(--accent-red, #f43f5e);
 }
 
+@media (max-width: 480px) {
+  .row,
+  .periods,
+  .types,
+  .customDate {
+    width: 100%;
+  }
+
+  .dateInput {
+    width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chip,
+  .select,
   .clearBtn {
     transition: none;
   }

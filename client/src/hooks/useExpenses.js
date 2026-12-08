@@ -3,8 +3,33 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import api from '../api/axiosConfig';
 import { messageFor } from './queryHelpers';
 
+const EMPTY = [];
+
+const buildDateParams = ({ periodo, mes, month, anio, year, fecha }) => {
+  const params = {
+    periodo: periodo || 'hoy',
+  };
+
+  const mesVal = mes ?? month;
+  const anioVal = anio ?? year;
+
+  if (mesVal !== undefined && mesVal !== null && mesVal !== '') {
+    params.mes = Number(mesVal);
+  }
+
+  if (anioVal !== undefined && anioVal !== null && anioVal !== '') {
+    params.anio = Number(anioVal);
+  }
+
+  if (fecha && !params.mes && !params.anio) {
+    params.fecha = fecha;
+  }
+
+  return params;
+};
+
 const normalizeDistribution = (raw) => {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) return EMPTY;
   return raw
     .map((item) => {
       const numericValue = Number(item?.value ?? item?.monto ?? item?.total);
@@ -17,46 +42,46 @@ const normalizeDistribution = (raw) => {
 };
 
 export function useExpenses(filtros) {
-  const normalizedFiltros = useMemo(
-    () => ({
-      ...(filtros ?? {}),
-      periodo: filtros?.periodo || 'hoy',
-    }),
-    [filtros]
-  );
+  const periodo = filtros?.periodo;
+  const mes = filtros?.mes;
+  const month = filtros?.month;
+  const anio = filtros?.anio;
+  const year = filtros?.year;
+  const fecha = filtros?.fecha;
 
-  const summaryParams = useMemo(
-    () => ({ periodo: normalizedFiltros.periodo }),
-    [normalizedFiltros.periodo]
+  const queryParams = useMemo(
+    () => buildDateParams({ periodo, mes, month, anio, year, fecha }),
+    [periodo, mes, month, anio, year, fecha]
   );
 
   const expensesQuery = useQuery({
-    queryKey: ['expenses', normalizedFiltros],
+    queryKey: ['expenses', queryParams],
     queryFn: async ({ signal }) => {
       const res = await api.get('/expenses', {
-        params: normalizedFiltros,
+        params: queryParams,
         signal,
       });
-      return Array.isArray(res.data?.expenses) ? res.data.expenses : [];
+      return Array.isArray(res.data?.expenses) ? res.data.expenses : EMPTY;
     },
     placeholderData: keepPreviousData,
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['expenses-summary', summaryParams],
+    queryKey: ['expenses-summary', queryParams],
     queryFn: async ({ signal }) => {
       const res = await api.get('/expenses/summary', {
-        params: summaryParams,
+        params: queryParams,
         signal,
       });
-      const rawSummary = res.data?.summary ?? res.data?.distribution ?? res.data;
+      const rawSummary =
+        res.data?.summary ?? res.data?.distribution ?? res.data;
       return normalizeDistribution(rawSummary);
     },
     placeholderData: keepPreviousData,
   });
 
   const distribution = useMemo(
-    () => (Array.isArray(summaryQuery.data) ? summaryQuery.data : []),
+    () => (Array.isArray(summaryQuery.data) ? summaryQuery.data : EMPTY),
     [summaryQuery.data]
   );
 
@@ -73,11 +98,13 @@ export function useExpenses(filtros) {
   const combinedError = expensesQuery.error || summaryQuery.error;
 
   return {
-    expenses: Array.isArray(expensesQuery.data) ? expensesQuery.data : [],
+    expenses: Array.isArray(expensesQuery.data) ? expensesQuery.data : EMPTY,
     distribution,
     total,
     loading: expensesQuery.isLoading || summaryQuery.isLoading,
-    error: combinedError ? messageFor(combinedError, 'Error al cargar gastos') : '',
+    error: combinedError
+      ? messageFor(combinedError, 'Error al cargar gastos')
+      : '',
     refetch,
   };
 }

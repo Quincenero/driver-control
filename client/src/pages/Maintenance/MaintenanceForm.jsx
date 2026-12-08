@@ -71,7 +71,7 @@ export default function MaintenanceForm() {
       setDescripcion('');
       setKilometraje('');
 
-      refetch();
+      await refetch();
     } catch (err) {
       setError(messageFor(err, 'Error al registrar mantenimiento'));
     } finally {
