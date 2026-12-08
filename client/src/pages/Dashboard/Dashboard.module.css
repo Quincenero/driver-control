@@ -135,6 +135,23 @@
   font-weight: 600;
 }
 
+.periodSelect {
+  background-color: var(--bg-hover, #1f2937);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 8px);
+  color: var(--text-primary, #f9fafb);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  font-family: inherit;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.periodSelect option {
+  background-color: var(--bg-secondary, #111827);
+  color: var(--text-primary, #f9fafb);
+}
+
 /* ============================================
 4. REFETCH INDICATOR
    ============================================ */

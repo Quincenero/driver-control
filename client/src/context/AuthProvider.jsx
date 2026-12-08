@@ -1,5 +1,5 @@
 // src/context/AuthProvider.jsx
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api/axiosConfig';
 import { tokenStore } from '../api/tokenStore';
 import { AuthContext } from './AuthContext';
@@ -9,7 +9,6 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => tokenStore.get());
   const [authChecked, setAuthChecked] = useState(() => !tokenStore.get());
 
-  const hasFetchedMeRef = useRef(false);
   const loading = Boolean(token) && !authChecked;
 
   const logout = useCallback(() => {
@@ -28,9 +27,8 @@ export const AuthProvider = ({ children }) => {
 
   // Cargar perfil solo al montar si existe un token previo
   useEffect(() => {
-    if (!token || hasFetchedMeRef.current) return;
-    hasFetchedMeRef.current = true;
-
+    if (!token) return;
+    
     const controller = new AbortController();
     let canceled = false;
 

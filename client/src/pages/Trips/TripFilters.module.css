@@ -77,6 +77,11 @@
   color-scheme: dark;
 }
 
+.dateInput option {
+  background-color: var(--bg-secondary, #111827);
+  color: var(--text-primary, #f9fafb);
+}
+
 .dateInput:focus {
   outline: none;
   border-color: var(--accent-green);

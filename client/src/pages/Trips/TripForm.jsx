@@ -53,13 +53,14 @@ export default function TripForm() {
   };
 
   useEffect(() => {
-    if (isBusy) {
-      slowTimerRef.current = setTimeout(() => {
-        setSlowRequest(true);
-      }, 3500);
-    } else {
+    if (!isBusy) {
       clearSlowTimer();
+      return;
     }
+
+    slowTimerRef.current = setTimeout(() => {
+      setSlowRequest(true);
+    }, 3500);
 
     return () => {
       clearSlowTimer();
@@ -75,6 +76,7 @@ export default function TripForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSlowRequest(false);
 
     const montoNum = Number(monto);
     if (!Number.isFinite(montoNum) || montoNum <= 0) {
@@ -107,6 +109,7 @@ export default function TripForm() {
   const handleDelete = async (id) => {
     if (!window.confirm('¿Eliminar este viaje?')) return;
     setError('');
+    setSlowRequest(false);
     try {
       await api.delete(`/trips/${id}`);
       await handleRefetch();
@@ -225,7 +228,7 @@ export default function TripForm() {
           />
         </div>
 
-        {slowRequest && (
+        {isBusy && slowRequest && (
           <p className={styles.formLabel} role="status">
             Conectando con el servidor, puede tardar unos segundos si estaba en reposo…
           </p>

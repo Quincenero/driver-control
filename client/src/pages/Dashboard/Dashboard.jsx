@@ -37,6 +37,37 @@ const PERIOD_LABELS = {
   hoy: 'Hoy',
   semana: 'Esta semana',
   mes: 'Este mes',
+  año: 'Este año',
+};
+
+const MESES = [
+  { value: 1, label: 'Enero' },
+  { value: 2, label: 'Febrero' },
+  { value: 3, label: 'Marzo' },
+  { value: 4, label: 'Abril' },
+  { value: 5, label: 'Mayo' },
+  { value: 6, label: 'Junio' },
+  { value: 7, label: 'Julio' },
+  { value: 8, label: 'Agosto' },
+  { value: 9, label: 'Septiembre' },
+  { value: 10, label: 'Octubre' },
+  { value: 11, label: 'Noviembre' },
+  { value: 12, label: 'Diciembre' },
+];
+
+const currentYear = new Date().getFullYear();
+const ANIOS = Array.from({ length: 5 }, (_, i) => currentYear - i);
+
+const getPeriodLabel = ({ periodo, mes, anio }) => {
+  if (mes) {
+    const mesObj = MESES.find((m) => m.value === Number(mes));
+    const mesNombre = mesObj ? mesObj.label : `Mes ${mes}`;
+    return anio ? `${mesNombre} ${anio}` : mesNombre;
+  }
+  if (periodo === 'año') {
+    return anio ? `Año ${anio}` : PERIOD_LABELS.año;
+  }
+  return PERIOD_LABELS[periodo] || PERIOD_LABELS.hoy;
 };
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
@@ -80,11 +111,24 @@ function FullScreenState({ variant = 'loading', message, detail }) {
 
 export default function Dashboard() {
   const { user, loading: authLoading } = useAuth();
-  const [periodo, setPeriodo] = useState('hoy');
+  const [filtros, setFiltros] = useState({
+    periodo: 'hoy',
+    mes: undefined,
+    anio: undefined,
+  });
   const navigate = useNavigate();
   const { vehicle, loading: loadingVehicle } = useActiveVehicle();
 
-  const periodFilter = useMemo(() => ({ periodo }), [periodo]);
+  const periodFilter = useMemo(
+    () => ({
+      periodo: filtros.periodo,
+      ...(filtros.mes ? { mes: filtros.mes } : {}),
+      ...(filtros.anio ? { anio: filtros.anio } : {}),
+    }),
+    [filtros.periodo, filtros.mes, filtros.anio]
+  );
+
+  const periodLabel = useMemo(() => getPeriodLabel(filtros), [filtros]);
 
   const {
     trips,
@@ -183,6 +227,33 @@ export default function Dashboard() {
     );
   }
 
+  const handlePeriodoClick = (value) => {
+    setFiltros({
+      periodo: value,
+      mes: undefined,
+      anio: undefined,
+    });
+  };
+
+  const handleMesChange = (value) => {
+    const mesNum = value ? Number(value) : undefined;
+    setFiltros((prev) => ({
+      ...prev,
+      periodo: mesNum ? 'mes' : 'hoy',
+      mes: mesNum,
+      anio: mesNum ? prev.anio || currentYear : undefined,
+    }));
+  };
+
+  const handleAnioChange = (value) => {
+    const anioNum = value ? Number(value) : undefined;
+    setFiltros((prev) => ({
+      ...prev,
+      periodo: prev.mes ? 'mes' : anioNum ? 'año' : 'hoy',
+      anio: anioNum,
+    }));
+  };
+
   return (
     <div className={styles.dashboardContainer}>
       <header className={styles.dashboardHeader}>
@@ -214,19 +285,51 @@ export default function Dashboard() {
           role="group"
           aria-label="Seleccionar período"
         >
-          {Object.entries(PERIOD_LABELS).map(([value, label]) => (
+          {['hoy', 'semana'].map((value) => (
             <button
               key={value}
               type="button"
               className={`${styles.periodBtn} ${
-                periodo === value ? styles.active : ''
+                filtros.periodo === value && !filtros.mes && !filtros.anio
+                  ? styles.active
+                  : ''
               }`}
-              onClick={() => setPeriodo(value)}
-              aria-pressed={periodo === value}
+              onClick={() => handlePeriodoClick(value)}
+              aria-pressed={
+                filtros.periodo === value && !filtros.mes && !filtros.anio
+              }
             >
-              {label}
+              {PERIOD_LABELS[value]}
             </button>
           ))}
+
+          <select
+            aria-label="Seleccionar mes"
+            className={styles.periodSelect}
+            value={filtros.mes || ''}
+            onChange={(e) => handleMesChange(e.target.value)}
+          >
+            <option value="">Mes</option>
+            {MESES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Seleccionar año"
+            className={styles.periodSelect}
+            value={filtros.anio || ''}
+            onChange={(e) => handleAnioChange(e.target.value)}
+          >
+            <option value="">Año ({currentYear})</option>
+            {ANIOS.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
         </div>
       </header>
 
@@ -253,7 +356,7 @@ export default function Dashboard() {
           <MetricCard
             icon={DollarSign}
             color="#4ade80"
-            label={`Ingresos ${PERIOD_LABELS[periodo]}`}
+            label={`Ingresos ${periodLabel}`}
             value={formatCurrency(stats.totalIngresos)}
             sub="Total generado"
             positive
@@ -262,7 +365,7 @@ export default function Dashboard() {
           <MetricCard
             icon={Droplet}
             color="#06b6d4"
-            label={`Combustible ${PERIOD_LABELS[periodo]}`}
+            label={`Combustible ${periodLabel}`}
             value={formatCurrency(totalFuel)}
             sub={
               stats.totalIngresos > 0
@@ -274,7 +377,7 @@ export default function Dashboard() {
           <MetricCard
             icon={TrendingDown}
             color="#fbbf24"
-            label={`Gastos ${PERIOD_LABELS[periodo]}`}
+            label={`Gastos ${periodLabel}`}
             value={formatCurrency(stats.totalGastos)}
             sub="Gastos registrados"
           />
@@ -293,7 +396,7 @@ export default function Dashboard() {
             color="#f43f5e"
             label="Viajes Realizados"
             value={stats.viajes}
-            sub={PERIOD_LABELS[periodo]}
+            sub={periodLabel}
           />
 
           <MetricCard
@@ -309,7 +412,7 @@ export default function Dashboard() {
           <MetricCard
             icon={Wrench}
             color="#8b5cf6"
-            label={`Mantenimiento ${PERIOD_LABELS[periodo]}`}
+            label={`Mantenimiento ${periodLabel}`}
             value={formatCurrency(totalMaintenance)}
             sub="Services y reparaciones"
           />
@@ -319,9 +422,7 @@ export default function Dashboard() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h3>Últimos Viajes Registrados</h3>
-              <span className={styles.periodLabel}>
-                {PERIOD_LABELS[periodo]}
-              </span>
+              <span className={styles.periodLabel}>{periodLabel}</span>
             </div>
 
             {datosViajes.length === 0 ? (
@@ -365,9 +466,7 @@ export default function Dashboard() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h3>Distribución de Gastos</h3>
-              <span className={styles.periodLabel}>
-                {PERIOD_LABELS[periodo]}
-              </span>
+              <span className={styles.periodLabel}>{periodLabel}</span>
             </div>
 
             {pieData.length === 0 ? (
@@ -392,8 +491,11 @@ export default function Dashboard() {
                       outerRadius={80}
                       paddingAngle={3}
                     >
-                      {pieData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.fill} />
+                      {pieData.map((entry, index) => (
+                        <Cell
+                          key={`${entry.name}-${index}`}
+                          fill={entry.fill}
+                        />
                       ))}
                     </Pie>
                     <Tooltip
