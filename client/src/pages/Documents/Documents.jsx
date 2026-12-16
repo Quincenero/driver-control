@@ -39,10 +39,41 @@ const FILTERS = [
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-const resolveVehicleId = (vehicle) => {
+const getVehicleId = (vehicle) => {
   if (!vehicle) return '';
-  if (typeof vehicle === 'string') return vehicle;
-  return vehicle._id ?? vehicle.id ?? '';
+  if (typeof vehicle === 'string') return vehicle.trim();
+  return String(vehicle._id ?? vehicle.id ?? '').trim();
+};
+
+const formatVehicleOptionLabel = (vehicle) => {
+  if (!vehicle || typeof vehicle !== 'object') return '';
+  if (vehicle.displayName) return String(vehicle.displayName).trim();
+  return `${vehicle.brand ?? ''} ${vehicle.model ?? ''} (${vehicle.plate ?? ''})`.trim();
+};
+
+const normalizeToVehicleId = (value, vehicles = []) => {
+  if (!value) return '';
+
+  if (typeof value === 'object') {
+    const id = getVehicleId(value);
+    if (id) return id;
+    const label = formatVehicleOptionLabel(value);
+    const matchByObjLabel = vehicles.find(
+      (v) => formatVehicleOptionLabel(v) === label
+    );
+    return matchByObjLabel ? getVehicleId(matchByObjLabel) : '';
+  }
+
+  const str = String(value).trim();
+  if (!str) return '';
+
+  const byId = vehicles.find((v) => getVehicleId(v) === str);
+  if (byId) return getVehicleId(byId);
+
+  const byLabel = vehicles.find((v) => formatVehicleOptionLabel(v) === str);
+  if (byLabel) return getVehicleId(byLabel);
+
+  return str;
 };
 
 const emptyForm = (type = 'vtv', meta = {}) => ({
@@ -68,16 +99,10 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
   const [form, setForm] = useState(() => {
     if (!initial) return emptyForm(initialType, initialMeta);
 
-    const rawVehicleId = resolveVehicleId(initial.vehicle);
-    const validVehicleId =
-      rawVehicleId && vehicles.some((v) => String(v._id) === String(rawVehicleId))
-        ? String(rawVehicleId)
-        : rawVehicleId || '';
-
     return {
       ...emptyForm(initial.type, initialMeta),
       type: initial.type,
-      vehicle: validVehicleId,
+      vehicle: normalizeToVehicleId(initial.vehicle, vehicles),
       number: initial.number ?? '',
       issuedBy: initial.issuedBy ?? '',
       issueDate: isRenew
@@ -138,7 +163,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
     e.preventDefault();
     setSubmitError('');
 
-    const normalizedVehicle = resolveVehicleId(form.vehicle);
+    const resolvedVehicle = normalizeToVehicleId(form.vehicle, vehicles);
 
     const payload = {
       ...form,
@@ -146,7 +171,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
       issuedBy: form.issuedBy.trim(),
       renewalUrl: form.renewalUrl.trim(),
       notes: form.notes.trim(),
-      vehicle: needsVehicle ? normalizedVehicle || null : null,
+      vehicle: needsVehicle ? resolvedVehicle || null : null,
     };
 
     try {
@@ -227,11 +252,14 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
                 required
               >
                 <option value="">Seleccioná un vehículo</option>
-                {vehicles.map((v) => (
-                  <option key={v._id} value={v._id}>
-                    {v.brand} {v.model} ({v.plate})
-                  </option>
-                ))}
+                {vehicles.map((v) => {
+                  const vId = getVehicleId(v);
+                  return (
+                    <option key={vId} value={vId}>
+                      {formatVehicleOptionLabel(v)}
+                    </option>
+                  );
+                })}
               </select>
               {vehicles.length === 0 && (
                 <small className={styles.hint}>
@@ -492,9 +520,7 @@ export default function Documents() {
             const days = daysUntil(doc.expiresAt);
             const color = statusColor(doc.status);
             const vehicleLabel = doc.vehicle
-              ? `${doc.vehicle.brand ?? ''} ${doc.vehicle.model ?? ''} (${
-                  doc.vehicle.plate ?? ''
-                })`.trim()
+              ? formatVehicleOptionLabel(doc.vehicle)
               : null;
 
             return (
@@ -583,6 +609,7 @@ export default function Documents() {
 
       {modal && (
         <DocumentFormModal
+          key={`${modal.mode}-${modal.doc?._id ?? 'new'}-${getVehicleId(modal.doc?.vehicle)}`}
           open
           onClose={closeModal}
           initial={modal.doc}
