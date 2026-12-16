@@ -161,6 +161,14 @@ router.patch(
 
     const updates = pickAllowedFields(req.body, ALLOWED_UPDATE_FIELDS);
 
+    console.log('[DOCUMENTS PATCH] vehicle:', {
+      bodyVehicle: req.body?.vehicle,
+      normalizedVehicle: updates.vehicle,
+      typeOfNormalized: typeof updates.vehicle,
+      isValid: updates.vehicle ? isValidObjectId(updates.vehicle) : 'falsy',
+    });
+
+
     if (updates.vehicle && !isValidObjectId(updates.vehicle)) {
       return res.status(400).json({
         success: false,
