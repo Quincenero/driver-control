@@ -39,6 +39,12 @@ const FILTERS = [
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
+const resolveVehicleId = (vehicle) => {
+  if (!vehicle) return '';
+  if (typeof vehicle === 'string') return vehicle;
+  return vehicle._id ?? vehicle.id ?? '';
+};
+
 const emptyForm = (type = 'vtv', meta = {}) => ({
   type,
   vehicle: '',
@@ -62,10 +68,16 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
   const [form, setForm] = useState(() => {
     if (!initial) return emptyForm(initialType, initialMeta);
 
+    const rawVehicleId = resolveVehicleId(initial.vehicle);
+    const validVehicleId =
+      rawVehicleId && vehicles.some((v) => String(v._id) === String(rawVehicleId))
+        ? String(rawVehicleId)
+        : rawVehicleId || '';
+
     return {
       ...emptyForm(initial.type, initialMeta),
       type: initial.type,
-      vehicle: initial.vehicle?._id ?? initial.vehicle ?? '',
+      vehicle: validVehicleId,
       number: initial.number ?? '',
       issuedBy: initial.issuedBy ?? '',
       issueDate: isRenew
@@ -115,6 +127,7 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
     setForm((f) => ({
       ...f,
       type: value,
+      vehicle: meta?.scope === 'vehicle' ? f.vehicle : '',
       periodicity: meta?.defaultPeriodicity ?? f.periodicity,
       reminderDays: meta?.defaultReminderDays ?? f.reminderDays,
       renewalUrl: meta?.renewalUrl ?? f.renewalUrl,
@@ -125,13 +138,15 @@ function DocumentFormModal({ open, onClose, initial, vehicles, types }) {
     e.preventDefault();
     setSubmitError('');
 
+    const normalizedVehicle = resolveVehicleId(form.vehicle);
+
     const payload = {
       ...form,
       number: form.number.trim(),
       issuedBy: form.issuedBy.trim(),
       renewalUrl: form.renewalUrl.trim(),
       notes: form.notes.trim(),
-      vehicle: needsVehicle ? form.vehicle || null : null,
+      vehicle: needsVehicle ? normalizedVehicle || null : null,
     };
 
     try {

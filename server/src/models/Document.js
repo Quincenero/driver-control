@@ -179,6 +179,12 @@ documentSchema.virtual('needsAttention').get(function () {
 });
 
 documentSchema.pre('validate', function (next) {
+  if (this.vehicle === '') {
+    this.vehicle = null;
+  } else if (this.vehicle && typeof this.vehicle === 'object' && this.vehicle._id) {
+    this.vehicle = this.vehicle._id;
+  }
+
   // Auto-completar renewalUrl desde DOCUMENT_TYPES si viene vacía
   if (!this.renewalUrl || !String(this.renewalUrl).trim()) {
     const meta = DOCUMENT_TYPES[this.type];
@@ -187,19 +193,24 @@ documentSchema.pre('validate', function (next) {
     }
   }
 
-  // Auto-calcular expiresAt
-  if (
-    !this.expiresAt &&
+  // Calcular o recalcular expiresAt cuando corresponda
+  const shouldCalcExpiry =
+    (!this.expiresAt ||
+      this.isModified('issueDate') ||
+      this.isModified('periodicity')) &&
     this.issueDate &&
     this.periodicity &&
-    PERIOD_TO_MONTHS[this.periodicity]
-  ) {
+    PERIOD_TO_MONTHS[this.periodicity];
+
+  if (shouldCalcExpiry) {
     const nextDate = new Date(this.issueDate);
     nextDate.setMonth(nextDate.getMonth() + PERIOD_TO_MONTHS[this.periodicity]);
     this.expiresAt = nextDate;
   }
+
   next();
 });
+
 
 documentSchema.pre('validate', function (next) {
   const meta = DOCUMENT_TYPES[this.type];

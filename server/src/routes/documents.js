@@ -17,8 +17,13 @@ const ALLOWED_CREATE_FIELDS = [
   'title',
   'number',
   'issuer',
+  'issuedBy',
   'issuedAt',
+  'issueDate',
   'expiresAt',
+  'periodicity',
+  'reminderDays',
+  'renewalUrl',
   'vehicle',
   'notes',
 ];
@@ -28,11 +33,28 @@ const ALLOWED_UPDATE_FIELDS = [
   'title',
   'number',
   'issuer',
+  'issuedBy',
   'issuedAt',
+  'issueDate',
   'expiresAt',
+  'periodicity',
+  'reminderDays',
+  'renewalUrl',
   'vehicle',
   'notes',
 ];
+
+const normalizeVehicleInput = (value) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value === 'object') {
+    const extracted = value._id ?? value.id ?? null;
+    if (!extracted) return null;
+    return String(extracted).trim();
+  }
+  const str = String(value).trim();
+  return str === '' ? null : str;
+};
 
 const pickAllowedFields = (source = {}, allowedKeys = []) => {
   const result = {};
@@ -40,6 +62,9 @@ const pickAllowedFields = (source = {}, allowedKeys = []) => {
     if (source[key] !== undefined) {
       result[key] = source[key];
     }
+  }
+  if ('vehicle' in result) {
+    result.vehicle = normalizeVehicleInput(result.vehicle);
   }
   return result;
 };
@@ -107,6 +132,14 @@ router.post(
   protect,
   asyncHandler(async (req, res) => {
     const payload = pickAllowedFields(req.body, ALLOWED_CREATE_FIELDS);
+
+    if (payload.vehicle && !isValidObjectId(payload.vehicle)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de vehículo inválido',
+      });
+    }
+
     const doc = await Document.create({
       ...payload,
       owner: req.user._id,
@@ -127,6 +160,13 @@ router.patch(
     }
 
     const updates = pickAllowedFields(req.body, ALLOWED_UPDATE_FIELDS);
+
+    if (updates.vehicle && !isValidObjectId(updates.vehicle)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de vehículo inválido',
+      });
+    }
 
     const doc = await Document.findOneAndUpdate(
       { _id: req.params.id, owner: req.user._id, isActive: true },
@@ -170,6 +210,14 @@ router.post(
     }
 
     const renewPayload = pickAllowedFields(req.body || {}, ALLOWED_UPDATE_FIELDS);
+
+    if (renewPayload.vehicle && !isValidObjectId(renewPayload.vehicle)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de vehículo inválido',
+      });
+    }
+
     const newDoc = await doc.renew(renewPayload);
     res.status(201).json({ success: true, document: newDoc });
   })
